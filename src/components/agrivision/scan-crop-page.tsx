@@ -18,6 +18,7 @@ import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { cn } from '@/lib/utils';
 
 
 // Utility to resize image from a data URI
@@ -272,18 +273,21 @@ export function ScanCropPage() {
         <CardDescription>Upload a photo or use your camera to scan.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-center justify-center gap-4">
-        <div className="w-full h-64 rounded-lg border-2 border-dashed flex items-center justify-center bg-muted/50 overflow-hidden">
-          {preview ? (
+        <div className="w-full h-64 rounded-lg border-2 border-dashed flex items-center justify-center bg-muted/50 overflow-hidden relative">
+          <video ref={videoRef} className={cn("absolute inset-0 w-full h-full object-cover", !isCameraOpen && "hidden")} autoPlay muted playsInline />
+          
+          {preview && !isCameraOpen && (
             <Image src={preview} alt="Preview" width={256} height={256} className="max-h-full w-auto object-contain rounded-md" />
-          ) : isCameraOpen ? (
-            <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
-          ) : (
-            <div className="text-center text-muted-foreground p-4">
+          )}
+
+          {!preview && !isCameraOpen && (
+             <div className="text-center text-muted-foreground p-4">
               <Camera className="mx-auto h-12 w-12" />
               <p>Enable camera or upload an image.</p>
             </div>
           )}
         </div>
+
         {hasCameraPermission === false && (
           <Alert variant="destructive">
             <AlertTriangle className="h-4 w-4" />
@@ -396,3 +400,5 @@ export function ScanCropPage() {
     </div>
   );
 }
+
+    
