@@ -1,27 +1,15 @@
 'use server';
 
 /**
- * @fileOverview Stores the results of an AI scan, including the image, diagnosis, and advice.
+ * @fileOverview Prepares the results of an AI scan to be stored in Firestore.
  *
- * - storeAIScanResults - A function that stores the AI scan results.
+ * - storeAIScanResults - A function that takes scan data and returns it in a structured format.
  * - StoreAIScanResultsInput - The input type for the storeAIScanResults function.
+ * - StoreAIScanResultsOutput - The return type for the storeAIScanResults function.
  */
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import * as admin from 'firebase-admin';
-import { FieldValue } from 'firebase-admin/firestore';
-
-// Server-side Firebase Admin initialization
-if (!admin.apps.length) {
-  try {
-    admin.initializeApp({
-      credential: admin.credential.applicationDefault(),
-    });
-  } catch (e) {
-    console.error('Firebase admin initialization error', e);
-  }
-}
 
 const StoreAIScanResultsInputSchema = z.object({
   userId: z.string().describe('The ID of the user performing the scan.'),
@@ -38,34 +26,21 @@ const StoreAIScanResultsInputSchema = z.object({
 
 export type StoreAIScanResultsInput = z.infer<typeof StoreAIScanResultsInputSchema>;
 
-export async function storeAIScanResults(input: StoreAIScanResultsInput): Promise<void> {
-  await storeAIScanResultsFlow(input);
+const StoreAIScanResultsOutputSchema = StoreAIScanResultsInputSchema;
+export type StoreAIScanResultsOutput = z.infer<typeof StoreAIScanResultsOutputSchema>;
+
+
+export async function storeAIScanResults(input: StoreAIScanResultsInput): Promise<StoreAIScanResultsOutput> {
+  return storeAIScanResultsFlow(input);
 }
 
 const storeAIScanResultsFlow = ai.defineFlow({
   name: 'storeAIScanResultsFlow',
   inputSchema: StoreAIScanResultsInputSchema,
-  outputSchema: z.void(),
+  outputSchema: StoreAIScanResultsOutputSchema,
 },
 async input => {
-  const {
-    userId,
-    cropName,
-    diagnosis,
-    advice,
-    imageThumbnail,
-  } = input;
-  
-  const firestore = admin.firestore();
-  
-  const scansCollectionRef = firestore.collection(`users/${userId}/scans`);
-
-  await scansCollectionRef.add({
-    userId,
-    timestamp: FieldValue.serverTimestamp(),
-    cropName,
-    diagnosis,
-    advice,
-    imageThumbnail,
-  });
+  // This flow now simply validates and returns the input data.
+  // The client will handle the Firestore write operation.
+  return input;
 });

@@ -14,8 +14,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Upload, List, Sparkles, AlertTriangle, Leaf, Info, Image as ImageIcon, Camera, VideoOff, Percent, Droplets, FlaskConical } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import type { AnalyzeCropImageAndProvideAdviceOutput, AnalyzeSandImageAndProvideAdviceOutput, ScanResult } from '@/types';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection, serverTimestamp } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Progress } from '../ui/progress';
@@ -178,16 +178,21 @@ export function ScanCropPage() {
             setCropAnalysisResult(result);
             toast({ title: 'Crop Analysis Complete', description: 'AI diagnosis and advice are ready.' });
       
-            if(user) {
+            if(user && scanHistoryRef) {
               const thumbnail = await resizeImageFromDataUri(resizedImage, 200);
       
-              await storeAIScanResults({
+              const scanData = await storeAIScanResults({
                 userId: user.uid,
                 timestamp: new Date().toISOString(),
                 cropName: result.cropName,
                 diagnosis: result.diagnosis,
                 advice: result.advice,
                 imageThumbnail: thumbnail,
+              });
+
+              addDocumentNonBlocking(scanHistoryRef, {
+                ...scanData,
+                timestamp: serverTimestamp(),
               });
             }
         } else {
@@ -397,7 +402,7 @@ export function ScanCropPage() {
                   <p className="text-sm text-muted-foreground">{scan.diagnosis}</p>
                 </div>
                 <div className="text-sm text-muted-foreground text-right">
-                  {scan.timestamp ? formatDistanceToNow(new Date(scan.timestamp), { addSuffix: true }) : ''}
+                  {scan.timestamp ? formatDistanceToNow(new Date(scan.timestamp.seconds * 1000), { addSuffix: true }) : ''}
                 </div>
               </li>
             ))}

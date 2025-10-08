@@ -1,4 +1,5 @@
 import type { User, Auth } from 'firebase/auth';
+import { Timestamp } from 'firebase/firestore';
 
 export type UserProfile = {
   id: string;
@@ -17,7 +18,7 @@ export type UserProfile = {
 export type ScanResult = {
   id: string;
   userId: string;
-  timestamp: string; // ISO string
+  timestamp: Timestamp;
   cropName: string;
   diagnosis: string;
   advice: string;
