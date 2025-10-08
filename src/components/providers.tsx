@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, createContext } from 'react';
-import { getAuth, onAuthStateChanged, signInAnonymously, User, Auth } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, User, Auth } from 'firebase/auth';
 import { firebaseApp } from '@/firebase/client';
 import type { AuthContextType } from '@/types';
 
@@ -22,21 +22,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     const authInstance = getAuth(firebaseApp);
     setAuth(authInstance);
 
-    const unsubscribe = onAuthStateChanged(authInstance, async (user) => {
-      if (user) {
-        setUser(user);
-        setLoading(false);
-      } else {
-        try {
-          // Try to sign in anonymously if no user is present
-          const userCredential = await signInAnonymously(authInstance);
-          setUser(userCredential.user);
-        } catch (error) {
-          console.error("Failed to sign in anonymously:", error);
-        } finally {
-          setLoading(false);
-        }
-      }
+    const unsubscribe = onAuthStateChanged(authInstance, (user) => {
+      setUser(user);
+      setLoading(false);
     });
 
     return () => unsubscribe();
