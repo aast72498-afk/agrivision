@@ -86,4 +86,20 @@ export type AgriNewsAndWeatherOutput = {
     news: NewsArticle[];
 };
 
-    
+export type DiseaseRisk = {
+    diseaseName: string;
+    riskLevel: 'Low' | 'Medium' | 'High';
+    primaryCropsAffected: string[];
+    preventiveMeasures: string;
+};
+
+export type HeatmapZone = {
+    zone: string;
+    riskFactor: number;
+};
+
+export type ClimateDiseaseRiskOutput = {
+    overallRiskSummary: string;
+    heatmapZones: HeatmapZone[];
+    highRiskDiseases: DiseaseRisk[];
+};

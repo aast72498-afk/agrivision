@@ -19,6 +19,7 @@ import { collection } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Progress } from '../ui/progress';
+import { ClimateHeatmap } from './climate-heatmap';
 
 
 // Utility to resize image from a data URI
@@ -87,7 +88,6 @@ export function ScanCropPage() {
   };
   
   useEffect(() => {
-    // Clean up camera stream when component unmounts or view changes
     return () => {
       stopCamera();
     };
@@ -95,19 +95,14 @@ export function ScanCropPage() {
 
   const startCamera = async () => {
     try {
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        setHasCameraPermission(true);
-        setPreview(null); // Clear previous captures
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      setHasCameraPermission(true);
+      if (videoRef.current) {
+        setPreview(null);
         setCropAnalysisResult(null);
         setSandAnalysisResult(null);
-
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          setIsCameraOpen(true);
-        }
-      } else {
-        throw new Error('Camera not supported by this browser.');
+        videoRef.current.srcObject = stream;
+        setIsCameraOpen(true);
       }
     } catch (err) {
       console.error("Error accessing camera: ", err);
@@ -126,9 +121,7 @@ export function ScanCropPage() {
       setPreview(null);
       setCropAnalysisResult(null);
       setSandAnalysisResult(null);
-      if (isCameraOpen) {
-        stopCamera();
-      }
+      stopCamera();
   }
   
   const handleCapture = () => {
@@ -136,9 +129,8 @@ export function ScanCropPage() {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       
-      // Ensure video has dimensions before capturing
       if (video.videoWidth === 0 || video.videoHeight === 0) {
-        toast({ variant: 'destructive', title: 'Camera not ready', description: 'Please wait a moment for the camera to initialize.' });
+        toast({ variant: 'destructive', title: 'Camera not ready', description: 'Please wait for the stream.' });
         return;
       }
       
@@ -150,14 +142,14 @@ export function ScanCropPage() {
         const dataUri = canvas.toDataURL('image/jpeg');
         setPreview(dataUri);
       }
-      stopCamera(); // Stop camera after capture
+      stopCamera();
     }
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      stopCamera(); // Ensure camera is off
+      stopCamera();
       setPreview(null);
       setCropAnalysisResult(null);
       setSandAnalysisResult(null);
@@ -180,7 +172,7 @@ export function ScanCropPage() {
     setSandAnalysisResult(null);
 
     try {
-        const resizedImage = await resizeImageFromDataUri(preview, 800); // Resize before sending to AI
+        const resizedImage = await resizeImageFromDataUri(preview, 800);
         if (activeTab === 'crop') {
             const result = await analyzeCropImageAndProvideAdvice({ photoDataUri: resizedImage });
             setCropAnalysisResult(result);
@@ -287,7 +279,7 @@ export function ScanCropPage() {
     <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
         <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="crop">Scan Crop</TabsTrigger>
-            <TabsTrigger value="sand">Scan Sand</TabsTrigger>
+            <TabsTrigger value="sand">Scan Soil</TabsTrigger>
         </TabsList>
         <TabsContent value="crop">
             <ScanInterface />
@@ -303,19 +295,18 @@ export function ScanCropPage() {
     <Card>
       <CardHeader>
         <CardTitle>1. Provide Image</CardTitle>
-        <CardDescription>Upload a photo or use your camera.</CardDescription>
+        <CardDescription>Upload a photo or use your camera to scan a {activeTab}.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-center justify-center gap-4">
         <div className="w-full h-64 rounded-lg border-2 border-dashed flex items-center justify-center bg-muted/50 overflow-hidden relative">
-          {/* Video element is always in the DOM but hidden */}
           <video ref={videoRef} className={`w-full h-full object-cover ${isCameraOpen ? '' : 'hidden'}`} autoPlay muted playsInline />
           <canvas ref={canvasRef} className="hidden"></canvas>
           
-          {!isCameraOpen && preview && (
+          {preview && !isCameraOpen && (
             <Image src={preview} alt="Preview" width={256} height={256} className="max-h-full w-auto object-contain rounded-md" />
           )}
 
-          {!isCameraOpen && !preview && (
+          {!preview && !isCameraOpen && (
              <div className="text-center text-muted-foreground p-4">
               <ImageIcon className="mx-auto h-12 w-12" />
               <p>Image preview will appear here.</p>
@@ -325,9 +316,7 @@ export function ScanCropPage() {
           {isCameraOpen && !hasCameraPermission && (
              <Alert variant="destructive" className="m-4">
                 <AlertTitle>Camera Access Denied</AlertTitle>
-                <AlertDescription>
-                  Please enable camera permissions in your browser settings.
-                </AlertDescription>
+                <AlertDescription>Enable permissions in your browser.</AlertDescription>
               </Alert>
           )}
         </div>
@@ -355,7 +344,7 @@ export function ScanCropPage() {
       </CardContent>
       <CardFooter>
         <Button onClick={handleAnalyze} disabled={isLoading || !preview} className="w-full">
-          {isLoading ? 'Analyzing...' : <><Sparkles className="mr-2 h-4 w-4" /> Analyze {activeTab === 'crop' ? 'Crop' : 'Sand'}</>}
+          {isLoading ? 'Analyzing...' : <><Sparkles className="mr-2 h-4 w-4" /> Analyze {activeTab === 'crop' ? 'Crop' : 'Soil'}</>}
         </Button>
       </CardFooter>
     </Card>
@@ -363,7 +352,7 @@ export function ScanCropPage() {
     <Card>
       <CardHeader>
         <CardTitle>2. Analysis Results</CardTitle>
-        <CardDescription>AI-driven insights will appear here.</CardDescription>
+        <CardDescription>AI-driven insights for your {activeTab} will appear here.</CardDescription>
       </CardHeader>
       <CardContent className="min-h-[400px] max-h-[500px] overflow-y-auto">
         {isLoading && (
@@ -431,7 +420,11 @@ export function ScanCropPage() {
           {view === 'scan' ? <><List className="mr-2 h-4 w-4"/> View Scan History</> : <><Sparkles className="mr-2 h-4 w-4"/> New Scan</>}
         </Button>
       </div>
+      
       {view === 'scan' ? <ScanView /> : <HistoryView />}
+
+      {view === 'scan' && <ClimateHeatmap />}
+
     </div>
   );
 }
