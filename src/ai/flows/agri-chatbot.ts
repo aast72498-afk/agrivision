@@ -34,15 +34,12 @@ const agriChatbotFlow = ai.defineFlow(
     outputSchema: z.string(),
   },
   async (input) => {
-
-    const model = ai.model('googleai/gemini-2.5-flash');
-
     const history = input.history.map(msg => ({
         role: msg.role,
         content: [{ text: msg.content }]
     }));
     
-    const response = await model.generate({
+    const response = await ai.generate({
       system: `You are AgriBot, a friendly and knowledgeable AI assistant for the AgriVision platform.
 Your purpose is to help farmers, agronomists, and agricultural enthusiasts.
 You can answer questions about crop management, disease diagnosis, soil health, sustainable farming practices, and how to use the AgriVision platform.
