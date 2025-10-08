@@ -48,7 +48,6 @@ const prompt = ai.definePrompt({
   name: 'fetchAgriNewsAndWeatherPrompt',
   input: { schema: AgriNewsAndWeatherInputSchema },
   output: { schema: AgriNewsAndWeatherOutputSchema },
-  model: 'googleai/gemini-pro',
   prompt: `You are an agricultural news and weather simulation agent for India.
 Given a specific Indian state, generate a realistic-looking weather report and a set of 5 news articles.
 The news articles should be relevant to farmers in that state.
