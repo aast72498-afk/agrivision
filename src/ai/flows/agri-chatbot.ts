@@ -23,8 +23,8 @@ export type AgriChatbotInput = z.infer<typeof AgriChatbotInputSchema>;
 export type AgriChatbotOutput = string;
 
 export async function agriChatbot(input: AgriChatbotInput): Promise<AgriChatbotOutput> {
-  const { text } = await agriChatbotFlow(input);
-  return text;
+  const response = await agriChatbotFlow(input);
+  return response;
 }
 
 const agriChatbotFlow = ai.defineFlow(
@@ -50,6 +50,6 @@ The current date is ${new Date().toLocaleDateString()}.`,
       prompt: input.message,
     });
 
-    return response;
+    return response.text;
   }
 );
