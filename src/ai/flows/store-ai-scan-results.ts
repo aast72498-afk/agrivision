@@ -9,8 +9,19 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import { getFirestore, collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { initializeFirebase } from '@/firebase/index';
+import * as admin from 'firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
+
+// Server-side Firebase Admin initialization
+if (!admin.apps.length) {
+  try {
+    admin.initializeApp({
+      credential: admin.credential.applicationDefault(),
+    });
+  } catch (e) {
+    console.error('Firebase admin initialization error', e);
+  }
+}
 
 const StoreAIScanResultsInputSchema = z.object({
   userId: z.string().describe('The ID of the user performing the scan.'),
@@ -45,13 +56,13 @@ async input => {
     imageThumbnail,
   } = input;
   
-  const { firestore } = initializeFirebase();
+  const firestore = admin.firestore();
   
-  const scansCollectionRef = collection(firestore, 'users', userId, 'scans');
+  const scansCollectionRef = firestore.collection(`users/${userId}/scans`);
 
-  await addDoc(scansCollectionRef, {
+  await scansCollectionRef.add({
     userId,
-    timestamp: serverTimestamp(),
+    timestamp: FieldValue.serverTimestamp(),
     cropName,
     diagnosis,
     advice,
