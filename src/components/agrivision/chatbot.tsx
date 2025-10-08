@@ -59,10 +59,10 @@ export function Chatbot() {
     <>
       <Button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg z-50 animate-pulse bg-accent hover:bg-accent/90"
+        className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-50 animate-pulse bg-accent hover:bg-accent/90"
         size="icon"
       >
-        <AgriVisionLogo className="h-9 w-9 text-accent-foreground" />
+        <AgriVisionLogo className="h-8 w-8 text-accent-foreground" />
         <span className="sr-only">Open AgriBot</span>
       </Button>
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
@@ -86,12 +86,12 @@ export function Chatbot() {
                     </Avatar>
                   )}
                    <div className={cn(
-                        "p-3 rounded-lg max-w-[80%] whitespace-pre-wrap",
+                        "p-3 rounded-lg max-w-[80%]",
                         message.role === 'user'
                         ? "bg-primary text-primary-foreground"
                         : "bg-muted"
                     )}>
-                        {message.content}
+                        <p className="whitespace-pre-wrap">{message.content}</p>
                     </div>
                   {message.role === 'user' && (
                     <Avatar className="w-8 h-8">
