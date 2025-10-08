@@ -56,7 +56,9 @@ Two articles should be about current, plausible (but fictional) crop disease ale
 For example, if the state is Maharashtra, you might mention diseases affecting sugarcane or cotton.
 
 For each article, provide a relevant placeholder image URL from picsum.photos.
-The seed for the image MUST be a single, URL-safe keyword from the article's content (e.g., for an article about sugarcane, the URL could be https://picsum.photos/seed/sugarcane/400/200). Do not use spaces or special characters in the seed.
+The seed for the image MUST be a single, URL-safe keyword that is highly specific to the article's content.
+For example, for an article about sugarcane with Red Rot disease, a good seed would be 'sugarcane-red-rot'. For an article about climate impact on wheat, 'wheat-drought' would be appropriate.
+Do not use spaces or special characters in the seed. The URL format is https://picsum.photos/seed/{seed-keyword}/400/200.
 Also provide a brief, accurate description of what the image should depict.
 
 Ensure the output strictly follows the JSON schema.
