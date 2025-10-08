@@ -87,7 +87,7 @@ export function ScanCropPage() {
   };
   
   useEffect(() => {
-    // Clean up camera stream when component unmounts
+    // Clean up camera stream when component unmounts or view changes
     return () => {
       stopCamera();
     };
@@ -98,13 +98,16 @@ export function ScanCropPage() {
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
         setHasCameraPermission(true);
-        setIsCameraOpen(true);
-        setPreview(null);
+        setPreview(null); // Clear previous captures
+        setCropAnalysisResult(null);
+        setSandAnalysisResult(null);
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
+          setIsCameraOpen(true);
         }
       } else {
-        throw new Error('Camera not supported');
+        throw new Error('Camera not supported by this browser.');
       }
     } catch (err) {
       console.error("Error accessing camera: ", err);
@@ -113,7 +116,7 @@ export function ScanCropPage() {
       toast({
         variant: "destructive",
         title: "Camera access denied",
-        description: "Please enable camera permissions in your browser settings.",
+        description: "Please enable camera permissions in your browser settings to use this feature.",
       });
     }
   };
@@ -123,14 +126,22 @@ export function ScanCropPage() {
       setPreview(null);
       setCropAnalysisResult(null);
       setSandAnalysisResult(null);
-      stopCamera();
+      if (isCameraOpen) {
+        stopCamera();
+      }
   }
   
   const handleCapture = () => {
     if (videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
-      if (video.videoWidth === 0) return; // Wait for video to be ready
+      
+      // Ensure video has dimensions before capturing
+      if (video.videoWidth === 0 || video.videoHeight === 0) {
+        toast({ variant: 'destructive', title: 'Camera not ready', description: 'Please wait a moment for the camera to initialize.' });
+        return;
+      }
+      
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       const context = canvas.getContext('2d');
@@ -139,14 +150,14 @@ export function ScanCropPage() {
         const dataUri = canvas.toDataURL('image/jpeg');
         setPreview(dataUri);
       }
-      stopCamera();
+      stopCamera(); // Stop camera after capture
     }
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      stopCamera();
+      stopCamera(); // Ensure camera is off
       setPreview(null);
       setCropAnalysisResult(null);
       setSandAnalysisResult(null);
@@ -296,25 +307,26 @@ export function ScanCropPage() {
       </CardHeader>
       <CardContent className="flex flex-col items-center justify-center gap-4">
         <div className="w-full h-64 rounded-lg border-2 border-dashed flex items-center justify-center bg-muted/50 overflow-hidden relative">
-          <video ref={videoRef} className={`w-full h-full object-cover ${isCameraOpen ? 'block' : 'hidden'}`} autoPlay muted playsInline />
+          {/* Video element is always in the DOM but hidden */}
+          <video ref={videoRef} className={`w-full h-full object-cover ${isCameraOpen ? '' : 'hidden'}`} autoPlay muted playsInline />
           <canvas ref={canvasRef} className="hidden"></canvas>
           
-          {preview && !isCameraOpen && (
+          {!isCameraOpen && preview && (
             <Image src={preview} alt="Preview" width={256} height={256} className="max-h-full w-auto object-contain rounded-md" />
           )}
 
-          {!preview && !isCameraOpen && (
+          {!isCameraOpen && !preview && (
              <div className="text-center text-muted-foreground p-4">
               <ImageIcon className="mx-auto h-12 w-12" />
               <p>Image preview will appear here.</p>
             </div>
           )}
 
-          {!hasCameraPermission && isCameraOpen && (
+          {isCameraOpen && !hasCameraPermission && (
              <Alert variant="destructive" className="m-4">
                 <AlertTitle>Camera Access Denied</AlertTitle>
                 <AlertDescription>
-                  Please enable camera permissions in your browser settings to use this feature.
+                  Please enable camera permissions in your browser settings.
                 </AlertDescription>
               </Alert>
           )}
@@ -423,5 +435,3 @@ export function ScanCropPage() {
     </div>
   );
 }
-
-    
