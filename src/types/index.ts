@@ -50,3 +50,5 @@ export interface AuthContextType {
   appId: string;
   auth: Auth | null;
 }
+
+    
