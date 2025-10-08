@@ -51,6 +51,9 @@ const prompt = ai.definePrompt({
   prompt: `You are an agricultural news and weather simulation agent for India.
 Given a specific Indian state, generate a realistic-looking weather report and a set of 5 news articles.
 The news articles should be relevant to farmers in that state.
+The publication dates for all articles should be recent, within the last 7 days.
+The current date is ${new Date().toISOString()}.
+
 - Generate 1 article about climate change's impact on agriculture in the region.
 - Generate 2 articles about current, plausible (but fictional) crop disease alerts for crops commonly grown in that state.
 - Generate 2 articles about recent (fictional) government policies, subsidies, or decisions affecting farmers in the state.
