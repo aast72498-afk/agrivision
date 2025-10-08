@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -17,7 +16,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { AgriVisionLogo } from './icons';
-import { useAuth as useFirebaseAuth } from '@/hooks/use-auth';
 
 const authSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -36,7 +34,6 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
   const [isLoginView, setIsLoginView] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
-  const { auth } = useFirebaseAuth();
 
   const { register, handleSubmit, formState: { errors }, reset } = useForm<AuthFormValues>({
     resolver: zodResolver(authSchema),
@@ -52,34 +49,12 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
 
   const onSubmit = async (data: AuthFormValues) => {
     setIsLoading(true);
-    if (!auth) {
-      toast({
-        variant: "destructive",
-        title: "Authentication Failed",
-        description: "Firebase Auth is not initialized.",
-      });
-      setIsLoading(false);
-      return;
-    }
-    try {
-      if (isLoginView) {
-        await signInWithEmailAndPassword(auth, data.email, data.password);
-        toast({ title: "Login Successful", description: "Welcome back to AgriVision!" });
-      } else {
-        await createUserWithEmailAndPassword(auth, data.email, data.password);
-        toast({ title: "Sign Up Successful", description: "Your account has been created." });
-      }
-      onLoginSuccess?.();
-      handleOpenChange(false);
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Authentication Failed",
-        description: error.message || "An unexpected error occurred.",
-      });
-    } finally {
-      setIsLoading(false);
-    }
+    toast({
+      variant: "destructive",
+      title: "Authentication Disabled",
+      description: "Sign-in is temporarily disabled.",
+    });
+    setIsLoading(false);
   };
 
   return (
@@ -89,18 +64,18 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
           <AgriVisionLogo className="h-10 w-auto text-primary" />
           <DialogTitle className="text-2xl font-bold">{isLoginView ? 'Welcome Back' : 'Create an Account'}</DialogTitle>
           <DialogDescription>
-            {isLoginView ? "Log in to access your personalized dashboard." : "Sign up to get started with AgriVision."}
+            Authentication is currently disabled.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 py-4">
           <div className="grid gap-2">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" placeholder="name@example.com" {...register('email')} />
+            <Input id="email" type="email" placeholder="name@example.com" {...register('email')} disabled />
             {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" {...register('password')} />
+            <Input id="password" type="password" {...register('password')} disabled />
             {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
           </div>
           <Button type="submit" disabled={isLoading} className="w-full">

@@ -4,9 +4,6 @@ import { useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useAuth } from '@/hooks/use-auth';
-import { getFirestore, doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { firebaseApp } from '@/firebase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -36,19 +33,17 @@ const profileSchema = z.object({
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
 export function ProfilePage() {
-  const { user, appId } = useAuth();
   const { toast } = useToast();
-  const db = getFirestore(firebaseApp);
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
-      fullName: '',
-      farmName: '',
-      location: '',
-      phone: '',
-      farmSize: 0,
-      email: user?.email || '',
+      fullName: 'Demo User',
+      farmName: 'Demo Farm',
+      location: 'California, USA',
+      phone: '123-456-7890',
+      farmSize: 100,
+      email: 'demo@example.com',
       unitSystem: 'metric',
       notifications: { sms: false, email: true, push: true },
     },
@@ -56,49 +51,10 @@ export function ProfilePage() {
 
   const { register, handleSubmit, reset, control, formState: { isDirty, isSubmitting } } = form;
 
-  useEffect(() => {
-    if (!user) return;
-    const profileRef = doc(db, 'artifacts', appId, 'users', user.uid, 'profiles', 'main');
-    
-    const unsubscribe = onSnapshot(profileRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data() as UserProfile & UserPreferences;
-        reset({
-          fullName: data.fullName || '',
-          farmName: data.farmName || '',
-          location: data.location || '',
-          phone: data.phone || '',
-          farmSize: data.farmSize || 0,
-          email: user.email || data.email || '',
-          unitSystem: data.unitSystem || 'metric',
-          notifications: data.notifications || { sms: false, email: true, push: true },
-        });
-      }
-    });
-
-    return () => unsubscribe();
-  }, [user, db, reset, appId]);
-
   const onSubmit = async (data: ProfileFormValues) => {
-    if (!user) return;
-    const profileRef = doc(db, 'artifacts', appId, 'users', user.uid, 'profiles', 'main');
-    try {
-      await setDoc(profileRef, data, { merge: true });
-      toast({ title: 'Success', description: 'Your profile has been updated.' });
-      reset(data); // Resets the dirty state
-    } catch (error) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to update profile.' });
-    }
+    toast({ title: 'Success', description: 'Your profile has been updated (demo only).' });
+    reset(data); // Resets the dirty state
   };
-
-  if (!user) {
-    return (
-      <div className="container mx-auto px-4 py-8 text-center">
-        <h1 className="text-2xl font-bold">Login Required</h1>
-        <p className="text-muted-foreground">Please log in to manage your profile.</p>
-      </div>
-    );
-  }
 
   return (
     <TooltipProvider>
@@ -107,7 +63,7 @@ export function ProfilePage() {
           <Card>
             <CardHeader>
               <CardTitle>Personal Information</CardTitle>
-              <CardDescription>Update your personal details here.</CardDescription>
+              <CardDescription>Update your personal details here. (Authentication is disabled)</CardDescription>
             </CardHeader>
             <CardContent className="grid md:grid-cols-2 gap-6">
               <div className="space-y-2">
@@ -203,5 +159,3 @@ export function ProfilePage() {
     </TooltipProvider>
   );
 }
-
-    

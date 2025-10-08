@@ -2,16 +2,12 @@
 
 import { Button } from '@/components/ui/button';
 import { AgriVisionLogo } from './icons';
-import { useAuth } from '@/hooks/use-auth';
-import { getAuth, signOut } from 'firebase/auth';
 import { cn } from '@/lib/utils';
 import type { ViewType } from '@/types';
-import { UserCircle, LogOut } from 'lucide-react';
 
 interface HeaderProps {
   activeView: ViewType;
   setActiveView: (view: ViewType) => void;
-  setAuthDialogOpen: (open: boolean) => void;
 }
 
 const navItems: { name: string; view: ViewType }[] = [
@@ -21,17 +17,10 @@ const navItems: { name: string; view: ViewType }[] = [
   { name: 'Carbon Footprint', view: 'carbon' },
   { name: 'Leaderboard', view: 'leaderboard' },
   { name: 'Weather & News', view: 'weather' },
+  { name: 'Profile', view: 'profile' },
 ];
 
-export function Header({ activeView, setActiveView, setAuthDialogOpen }: HeaderProps) {
-  const { user } = useAuth();
-  const auth = getAuth();
-
-  const handleSignOut = async () => {
-    await signOut(auth);
-    setActiveView('home');
-  };
-
+export function Header({ activeView, setActiveView }: HeaderProps) {
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-16 items-center">
@@ -57,22 +46,6 @@ export function Header({ activeView, setActiveView, setAuthDialogOpen }: HeaderP
             </button>
           ))}
         </nav>
-        <div className="flex flex-1 items-center justify-end space-x-2">
-          {user ? (
-            <>
-              <Button variant="ghost" onClick={() => setActiveView('profile')}>
-                <UserCircle className="mr-2 h-4 w-4" />
-                Profile
-              </Button>
-              <Button variant="outline" onClick={handleSignOut}>
-                 <LogOut className="mr-2 h-4 w-4" />
-                Sign Out
-              </Button>
-            </>
-          ) : (
-            <Button onClick={() => setAuthDialogOpen(true)}>Login / Sign Up</Button>
-          )}
-        </div>
       </div>
     </header>
   );

@@ -11,8 +11,6 @@ import { storeAIScanResults } from '@/ai/flows/store-ai-scan-results';
 import { useAuth } from '@/hooks/use-auth';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Upload, List, Sparkles, AlertTriangle, Leaf } from 'lucide-react';
-import { getFirestore, collection, query, onSnapshot, orderBy } from 'firebase/firestore';
-import { firebaseApp } from '@/firebase/client';
 import { formatDistanceToNow } from 'date-fns';
 import type { AnalyzeCropImageAndProvideAdviceOutput, ScanResult } from '@/types';
 
@@ -59,21 +57,7 @@ export function ScanCropPage() {
   const [scanHistory, setScanHistory] = useState<ScanResult[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
-  const { user, appId } = useAuth();
-  const db = getFirestore(firebaseApp);
-
-  useEffect(() => {
-    if (!user || view !== 'history') return;
-    const q = query(collection(db, 'artifacts', appId, 'users', user.uid, 'scans'), orderBy('timestamp', 'desc'));
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const history: ScanResult[] = [];
-      querySnapshot.forEach((doc) => {
-        history.push({ id: doc.id, ...doc.data() } as ScanResult);
-      });
-      setScanHistory(history);
-    });
-    return () => unsubscribe();
-  }, [user, db, view, appId]);
+  const { user } = useAuth();
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -92,17 +76,14 @@ export function ScanCropPage() {
       toast({ variant: 'destructive', title: 'No image selected', description: 'Please select an image to analyze.' });
       return;
     }
-    if (!user) {
-        toast({ variant: 'destructive', title: 'Authentication required', description: 'Please log in to save and view scan history.' });
-    }
-
+    
     setIsLoading(true);
     try {
       const result = await analyzeCropImageAndProvideAdvice({ photoDataUri: preview });
       setAnalysisResult(result);
       toast({ title: 'Analysis Complete', description: 'AI diagnosis and advice are ready.' });
 
-      if(user) {
+      if(user) { // This will be false, but keeping the code for future re-integration
         const file = fileInputRef.current?.files?.[0];
         if (!file) return;
         const thumbnail = await resizeImage(file, 200);
@@ -200,7 +181,7 @@ export function ScanCropPage() {
     <Card>
       <CardHeader>
         <CardTitle>Scan History</CardTitle>
-        <CardDescription>A log of all your previous crop scans.</CardDescription>
+        <CardDescription>A log of all your previous crop scans. (Authentication is disabled)</CardDescription>
       </CardHeader>
       <CardContent>
         {scanHistory.length > 0 ? (
@@ -221,7 +202,7 @@ export function ScanCropPage() {
         ) : (
           <div className="text-center text-muted-foreground py-12">
             <p>No scans found.</p>
-            <p>Your saved scan history will appear here.</p>
+            <p>Your saved scan history will appear here once authentication is enabled.</p>
           </div>
         )}
       </CardContent>

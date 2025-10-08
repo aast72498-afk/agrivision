@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, createContext } from 'react';
-import { getAuth, onAuthStateChanged, User, Auth } from 'firebase/auth';
-import { firebaseApp } from '@/firebase/client';
+import React, { useState, useEffect, createContext, useMemo } from 'react';
+import type { User, Auth } from 'firebase/auth';
 import type { AuthContextType } from '@/types';
 
 export const AuthContext = createContext<AuthContextType>({
@@ -14,24 +13,17 @@ export const AuthContext = createContext<AuthContextType>({
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false); // Changed to false to avoid loading state
   const [appId] = useState(process.env.NEXT_PUBLIC_APP_ID ?? '__APP_ID__');
   const [auth, setAuth] = useState<Auth | null>(null);
 
-  useEffect(() => {
-    const authInstance = getAuth(firebaseApp);
-    setAuth(authInstance);
+  const value = useMemo(() => ({ user, loading, appId, auth }), [user, loading, appId, auth]);
 
-    const unsubscribe = onAuthStateChanged(authInstance, (user) => {
-      setUser(user);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
+  // Firebase auth logic has been removed to prevent sign-in errors.
+  // The app will now function as if no user is logged in.
 
   return (
-    <AuthContext.Provider value={{ user, loading, appId, auth }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );
