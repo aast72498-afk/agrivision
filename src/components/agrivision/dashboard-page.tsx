@@ -1,32 +1,36 @@
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { Droplets, Thermometer, Tractor, Wheat } from "lucide-react";
+import { Droplets, Thermometer, Tractor, Wheat, Info } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useDoc } from "@/firebase/firestore/use-doc";
+import { doc } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase } from '@/firebase';
+import type { UserProfile } from '@/types';
+import { Button } from "../ui/button";
+import { Skeleton } from "../ui/skeleton";
 
-const statCards = [
-  { title: "Irrigation Saved", value: "1.2M L", icon: Droplets, color: "text-blue-500" },
-  { title: "Avg. Temperature", value: "24.5°C", icon: Thermometer, color: "text-orange-500" },
-  { title: "Avg. Humidity", value: "68%", icon: Droplets, color: "text-green-500" },
-  { title: "Farm Size", value: "120 Acres", icon: Tractor, color: "text-yellow-600" },
-];
-
-const yieldData = [
-  { name: 'Jan', yield: 4000 },
-  { name: 'Feb', yield: 3000 },
-  { name: 'Mar', yield: 5000 },
-  { name: 'Apr', yield: 4500 },
-  { name: 'May', yield: 6000 },
-  { name: 'Jun', yield: 5500 },
-];
+// Mock data generation functions
+const generateYieldData = (farmSize: number) => {
+  const baseYield = farmSize * 30;
+  return [
+    { name: 'Jan', yield: baseYield * (Math.random() * 0.2 + 0.8) },
+    { name: 'Feb', yield: baseYield * (Math.random() * 0.2 + 0.7) },
+    { name: 'Mar', yield: baseYield * (Math.random() * 0.2 + 1.0) },
+    { name: 'Apr', yield: baseYield * (Math.random() * 0.2 + 0.9) },
+    { name: 'May', yield: baseYield * (Math.random() * 0.2 + 1.1) },
+    { name: 'Jun', yield: baseYield * (Math.random() * 0.2 + 1.05) },
+  ].map(d => ({...d, yield: Math.round(d.yield)}));
+};
 
 const cropDistributionData = [
-  { name: 'Corn', value: 400 },
-  { name: 'Wheat', value: 300 },
-  { name: 'Soybeans', value: 300 },
-  { name: 'Potatoes', value: 200 },
+  { name: 'Corn', value: 40 },
+  { name: 'Wheat', value: 25 },
+  { name: 'Soybeans', value: 20 },
+  { name: 'Potatoes', value: 15 },
 ];
 const COLORS = ['#388E3C', '#AEEA00', '#FBC02D', '#FF7043'];
 
@@ -38,9 +42,57 @@ const activeCrops = [
 ];
 
 export function DashboardPage() {
+  const { user, loading: isAuthLoading } = useAuth();
+  const firestore = useFirestore();
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return doc(firestore, 'users', user.uid, 'profiles', 'main');
+  }, [user, firestore]);
+
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+
+  if (isAuthLoading || isProfileLoading) {
+    return <DashboardSkeleton />;
+  }
+
+  if (!userProfile?.farmName) {
+    return (
+        <div className="container mx-auto px-4 py-8 text-center">
+            <Card className="max-w-lg mx-auto">
+                <CardHeader>
+                    <CardTitle>Welcome to Your Dashboard!</CardTitle>
+                    <CardDescription>
+                        Please complete your profile to see personalized insights for your farm.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Info className="h-12 w-12 text-primary mx-auto mb-4" />
+                    <p className="text-muted-foreground mb-6">
+                        Your farm information helps us generate accurate yield predictions, crop distribution analysis, and more.
+                    </p>
+                    {/* The parent component handles navigation, so we can't directly link. 
+                        This assumes a function exists to switch views.
+                        For now, we'll just show the message.
+                    */}
+                </CardContent>
+            </Card>
+        </div>
+    );
+  }
+
+  const statCards = [
+    { title: "Irrigation Saved", value: "1.2M L", icon: Droplets, color: "text-blue-500" },
+    { title: "Avg. Temperature", value: "24.5°C", icon: Thermometer, color: "text-orange-500" },
+    { title: "Avg. Humidity", value: "68%", icon: Droplets, color: "text-green-500" },
+    { title: "Farm Size", value: `${userProfile.farmSize || 0} Acres`, icon: Tractor, color: "text-yellow-600" },
+  ];
+
+  const yieldData = generateYieldData(userProfile.farmSize || 100);
+
   return (
     <div className="container mx-auto px-4 py-8 space-y-8">
-      <h1 className="text-3xl font-bold text-gray-800 dark:text-white">Dashboard</h1>
+      <h1 className="text-3xl font-bold text-gray-800 dark:text-white">Dashboard for {userProfile.farmName}</h1>
       
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         {statCards.map((card) => (
@@ -133,3 +185,38 @@ export function DashboardPage() {
     </div>
   );
 }
+
+
+function DashboardSkeleton() {
+    return (
+        <div className="container mx-auto px-4 py-8 space-y-8">
+            <Skeleton className="h-8 w-64" />
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+                <Card><CardHeader><Skeleton className="h-5 w-24" /></CardHeader><CardContent><Skeleton className="h-8 w-20" /></CardContent></Card>
+                <Card><CardHeader><Skeleton className="h-5 w-24" /></CardHeader><CardContent><Skeleton className="h-8 w-20" /></CardContent></Card>
+                <Card><CardHeader><Skeleton className="h-5 w-24" /></CardHeader><CardContent><Skeleton className="h-8 w-20" /></CardContent></Card>
+                <Card><CardHeader><Skeleton className="h-5 w-24" /></CardHeader><CardContent><Skeleton className="h-8 w-20" /></CardContent></Card>
+            </div>
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
+                <Card className="lg:col-span-3">
+                    <CardHeader><Skeleton className="h-6 w-48" /></CardHeader>
+                    <CardContent className="h-[300px] w-full"><Skeleton className="h-full w-full" /></CardContent>
+                </Card>
+                <Card className="lg:col-span-2">
+                    <CardHeader><Skeleton className="h-6 w-40" /></CardHeader>
+                    <CardContent className="h-[300px] w-full"><Skeleton className="h-full w-full" /></CardContent>
+                </Card>
+            </div>
+            <Card>
+                <CardHeader><Skeleton className="h-6 w-32" /></CardHeader>
+                <CardContent className="space-y-2">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
+    
