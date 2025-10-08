@@ -28,6 +28,18 @@ export type AnalyzeCropImageAndProvideAdviceOutput = {
   cropName: string;
   diagnosis: string;
   advice: string;
+  climatePrediction: string;
+  climateAffect: string;
+  pesticidesInIndia: string;
+  pesticideUses: string;
+  summary: string;
+};
+
+export type AnalyzeSandImageAndProvideAdviceOutput = {
+  capacityToGrow: string;
+  pesticidesForGrowth: string;
+  waterNeeded: string;
+  waterPercentage: string;
 };
 
 export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'carbon' | 'leaderboard' | 'weather';
