@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Newspaper, Sun, Cloud, CloudRain, Wind, Droplets, AlertTriangle, BookOpen } from 'lucide-react';
+import { Newspaper, Sun, Cloud, CloudRain, Wind, Droplets, AlertTriangle, BookOpen, Landmark } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { fetchAgriNewsAndWeather } from '@/ai/flows/fetch-agri-news-and-weather';
 import type { AgriNewsAndWeatherOutput, NewsArticle, WeatherData } from '@/types';
@@ -52,6 +52,7 @@ export function WeatherNewsPage() {
 
     const climateNews = data?.news.filter(article => article.category === 'Climate News') ?? [];
     const diseaseAlerts = data?.news.filter(article => article.category === 'Crop Disease Alerts') ?? [];
+    const governmentNews = data?.news.filter(article => article.category === 'Government Policy') ?? [];
 
     return (
         <div className="container mx-auto px-4 py-8 space-y-8">
@@ -85,8 +86,9 @@ export function WeatherNewsPage() {
                 <div className="lg:col-span-2 space-y-8">
                     {isLoading ? <NewsSkeleton /> : (
                         <>
-                            <NewsSection title="Climate News" icon={BookOpen} articles={climateNews} />
+                            <NewsSection title="Government Policy" icon={Landmark} articles={governmentNews} />
                             <NewsSection title="Crop Disease Alerts" icon={AlertTriangle} articles={diseaseAlerts} />
+                            <NewsSection title="Climate News" icon={BookOpen} articles={climateNews} />
                         </>
                     )}
                 </div>
@@ -188,7 +190,7 @@ const NewsSkeleton = () => (
         <div>
             <Skeleton className="h-8 w-48 mb-4" />
             <div className="grid gap-6">
-                {[...Array(2)].map((_, i) => (
+                {[...Array(3)].map((_, i) => (
                     <Card key={i}>
                         <Skeleton className="h-40 w-full rounded-t-lg" />
                         <CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader>

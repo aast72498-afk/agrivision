@@ -27,7 +27,7 @@ const NewsArticleSchema = z.object({
   summary: z.string().describe('A one-paragraph summary of the news article.'),
   source: z.string().describe('The source of the news, e.g., "Agri News India".'),
   publishedDate: z.string().describe('The publication date in ISO 8601 format.'),
-  category: z.enum(['Climate News', 'Crop Disease Alerts']).describe('The category of the news.'),
+  category: z.enum(['Climate News', 'Crop Disease Alerts', 'Government Policy']).describe('The category of the news.'),
   imageUrl: z.string().url().describe('A relevant placeholder image URL for the article.'),
   imageDescription: z.string().describe('A brief description of the image for alt text.'),
 });
@@ -49,15 +49,17 @@ const prompt = ai.definePrompt({
   input: { schema: AgriNewsAndWeatherInputSchema },
   output: { schema: AgriNewsAndWeatherOutputSchema },
   prompt: `You are an agricultural news and weather simulation agent for India.
-Given a specific Indian state, generate a realistic-looking weather report and a set of 3 news articles.
+Given a specific Indian state, generate a realistic-looking weather report and a set of 5 news articles.
 The news articles should be relevant to farmers in that state.
-One article should be about climate change's impact on agriculture in the region.
-Two articles should be about current, plausible (but fictional) crop disease alerts for crops commonly grown in that state.
-For example, if the state is Maharashtra, you might mention diseases affecting sugarcane or cotton.
+- Generate 1 article about climate change's impact on agriculture in the region.
+- Generate 2 articles about current, plausible (but fictional) crop disease alerts for crops commonly grown in that state.
+- Generate 2 articles about recent (fictional) government policies, subsidies, or decisions affecting farmers in the state.
+
+For example, if the state is Maharashtra, you might mention diseases affecting sugarcane, and government decisions on water usage or crop insurance.
 
 For each article, provide a relevant placeholder image URL from picsum.photos.
 The seed for the image MUST be a single, URL-safe keyword that is highly specific to the article's content.
-For example, for an article about sugarcane with Red Rot disease, a good seed would be 'sugarcane-red-rot'. For an article about climate impact on wheat, 'wheat-drought' would be appropriate.
+For example, for an article about sugarcane with Red Rot disease, a good seed would be 'sugarcane-red-rot'. For an article about a new fertilizer subsidy, 'fertilizer-policy' would be appropriate.
 Do not use spaces or special characters in the seed. The URL format is https://picsum.photos/seed/{seed-keyword}/400/200.
 Also provide a brief, accurate description of what the image should depict.
 

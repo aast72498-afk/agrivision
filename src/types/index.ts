@@ -66,7 +66,7 @@ export type NewsArticle = {
     summary: string;
     source: string;
     publishedDate: string; // ISO 8601 format
-    category: 'Climate News' | 'Crop Disease Alerts';
+    category: 'Climate News' | 'Crop Disease Alerts' | 'Government Policy';
     imageUrl: string;
     imageDescription: string;
 };
