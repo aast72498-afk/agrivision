@@ -53,4 +53,24 @@ export interface AuthContextType {
   auth: Auth | null;
 }
 
+export type WeatherData = {
+    temperature: string;
+    condition: string;
+    humidity: string;
+    wind: string;
+};
+  
+export type NewsArticle = {
+    id: string;
+    title: string;
+    summary: string;
+    source: string;
+    publishedDate: string; // ISO 8601 format
+    category: 'Climate News' | 'Crop Disease Alerts';
+};
+  
+export type AgriNewsAndWeatherOutput = {
+    weather: WeatherData;
+    news: NewsArticle[];
+};
     

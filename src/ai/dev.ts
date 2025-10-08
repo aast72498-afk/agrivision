@@ -4,3 +4,4 @@ config();
 import '@/ai/flows/analyze-crop-image-and-provide-advice.ts';
 import '@/ai/flows/store-ai-scan-results.ts';
 import '@/ai/flows/analyze-sand-image-and-provide-advice.ts';
+import '@/ai/flows/fetch-agri-news-and-weather.ts';

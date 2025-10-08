@@ -11,6 +11,7 @@ import { Footer } from '@/components/agrivision/footer';
 import { AuthDialog } from '@/components/agrivision/auth-dialog';
 import type { ViewType } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
+import { WeatherNewsPage } from '@/components/agrivision/weather-news-page';
 
 export default function Home() {
   const [activeView, setActiveView] = useState<ViewType>('home');
@@ -40,9 +41,10 @@ export default function Home() {
         return <ScanCropPage />;
       case 'profile':
         return user ? <ProfilePage /> : <HomePage setActiveView={handleNavigate} />;
+      case 'weather':
+        return <WeatherNewsPage />;
       case 'carbon':
       case 'leaderboard':
-      case 'weather':
         return <PlaceholderPage view={activeView} />;
       default:
         return <HomePage setActiveView={handleNavigate} />;
