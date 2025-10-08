@@ -20,40 +20,36 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 
-// Utility to resize image
-const resizeImage = (file: File, maxSize: number): Promise<string> => {
+// Utility to resize image from a data URI
+const resizeImageFromDataUri = (dataUri: string, maxSize: number): Promise<string> => {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = document.createElement('img');
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let { width, height } = img;
-        if (width > height) {
-          if (width > maxSize) {
-            height *= maxSize / width;
-            width = maxSize;
-          }
-        } else {
-          if (height > maxSize) {
-            width *= maxSize / height;
-            height = maxSize;
-          }
+    const img = document.createElement('img');
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      let { width, height } = img;
+      if (width > height) {
+        if (width > maxSize) {
+          height *= maxSize / width;
+          width = maxSize;
         }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return reject(new Error('Could not get canvas context'));
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL(file.type));
-      };
-      img.onerror = reject;
-      img.src = e.target?.result as string;
+      } else {
+        if (height > maxSize) {
+          width *= maxSize / height;
+          height = maxSize;
+        }
+      }
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return reject(new Error('Could not get canvas context'));
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg')); // Always use jpeg for consistency
     };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
+    img.onerror = reject;
+    img.src = dataUri;
   });
 };
+
 
 export function ScanCropPage() {
   const [view, setView] = useState<'scan' | 'history'>('scan');
@@ -82,32 +78,42 @@ export function ScanCropPage() {
       const stream = videoRef.current.srcObject as MediaStream;
       stream.getTracks().forEach(track => track.stop());
       videoRef.current.srcObject = null;
-      setIsCameraOpen(false);
     }
+    setIsCameraOpen(false);
   }, []);
 
   const startCamera = useCallback(async () => {
+    stopCamera(); // Ensure any existing stream is stopped
+    setPreview(null);
+    setCropAnalysisResult(null);
+    setSandAnalysisResult(null);
+
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: true });
         setHasCameraPermission(true);
-        setIsCameraOpen(true);
-        setPreview(null);
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
         }
+        setIsCameraOpen(true);
       } catch (error) {
         console.error('Error accessing camera:', error);
         setHasCameraPermission(false);
-        setIsCameraOpen(false);
         toast({
           variant: 'destructive',
           title: 'Camera Access Denied',
           description: 'Please enable camera permissions in your browser settings.',
         });
       }
+    } else {
+        setHasCameraPermission(false);
+        toast({
+            variant: 'destructive',
+            title: 'Camera Not Supported',
+            description: 'Your browser does not support camera access.',
+        });
     }
-  }, [toast]);
+  }, [toast, stopCamera]);
 
   useEffect(() => {
     // Cleanup camera on component unmount
@@ -128,6 +134,7 @@ export function ScanCropPage() {
     const file = event.target.files?.[0];
     if (file) {
       stopCamera();
+      setPreview(null);
       setCropAnalysisResult(null);
       setSandAnalysisResult(null);
       const reader = new FileReader();
@@ -139,7 +146,7 @@ export function ScanCropPage() {
   };
   
   const handleCapture = () => {
-    if (isCameraOpen && videoRef.current) {
+    if (isCameraOpen && videoRef.current && videoRef.current.readyState >= 3) { // Check if video has enough data
         const canvas = document.createElement('canvas');
         canvas.width = videoRef.current.videoWidth;
         canvas.height = videoRef.current.videoHeight;
@@ -150,6 +157,8 @@ export function ScanCropPage() {
             setPreview(dataUri);
             stopCamera();
         }
+    } else {
+        toast({ variant: 'destructive', title: 'Capture Failed', description: 'Camera not ready. Please try again.' });
     }
   };
 
@@ -164,13 +173,14 @@ export function ScanCropPage() {
     setSandAnalysisResult(null);
 
     try {
+        const resizedImage = await resizeImageFromDataUri(preview, 800); // Resize before sending to AI
         if (activeTab === 'crop') {
-            const result = await analyzeCropImageAndProvideAdvice({ photoDataUri: preview });
+            const result = await analyzeCropImageAndProvideAdvice({ photoDataUri: resizedImage });
             setCropAnalysisResult(result);
             toast({ title: 'Crop Analysis Complete', description: 'AI diagnosis and advice are ready.' });
       
             if(user) {
-              const thumbnail = await resizeImageFromDataUri(preview, 200);
+              const thumbnail = await resizeImageFromDataUri(resizedImage, 200);
       
               await storeAIScanResults({
                 userId: user.uid,
@@ -182,46 +192,17 @@ export function ScanCropPage() {
               });
             }
         } else {
-            const result = await analyzeSandImageAndProvideAdvice({ photoDataUri: preview });
+            const result = await analyzeSandImageAndProvideAdvice({ photoDataUri: resizedImage });
             setSandAnalysisResult(result);
             toast({ title: 'Sand Analysis Complete', description: 'AI recommendations are ready.' });
         }
 
     } catch (error) {
+      console.error("Analysis Error:", error);
       toast({ variant: 'destructive', title: 'Analysis Failed', description: 'An error occurred during analysis.' });
     } finally {
       setIsLoading(false);
     }
-  };
-  
-  const resizeImageFromDataUri = (dataUri: string, maxSize: number): Promise<string> => {
-      return new Promise((resolve, reject) => {
-          const img = document.createElement('img');
-          img.onload = () => {
-              const canvas = document.createElement('canvas');
-              let { width, height } = img;
-
-              if (width > height) {
-                  if (width > maxSize) {
-                      height *= maxSize / width;
-                      width = maxSize;
-                  }
-              } else {
-                  if (height > maxSize) {
-                      width *= maxSize / height;
-                      height = maxSize;
-                  }
-              }
-              canvas.width = width;
-              canvas.height = height;
-              const ctx = canvas.getContext('2d');
-              if (!ctx) return reject(new Error('Could not get canvas context'));
-              ctx.drawImage(img, 0, 0, width, height);
-              resolve(canvas.toDataURL('image/jpeg'));
-          };
-          img.onerror = reject;
-          img.src = dataUri;
-      });
   };
 
   const AnalysisResultContent = () => (
@@ -299,7 +280,7 @@ export function ScanCropPage() {
           ) : (
             <div className="text-center text-muted-foreground p-4">
               <Camera className="mx-auto h-12 w-12" />
-              <p>Enable camera access or upload an image.</p>
+              <p>Enable camera or upload an image.</p>
             </div>
           )}
         </div>
@@ -322,16 +303,16 @@ export function ScanCropPage() {
                     <Camera className="mr-2 h-4 w-4" /> Use Camera
                 </Button>
             ) : (
-                <Button onClick={stopCamera} variant="destructive">
-                    <VideoOff className="mr-2 h-4 w-4" /> Close Camera
-                </Button>
+                <>
+                  <Button onClick={handleCapture} disabled={!isCameraOpen}>
+                    <Camera className="mr-2 h-4 w-4" /> Capture
+                  </Button>
+                  <Button onClick={stopCamera} variant="destructive">
+                      <VideoOff className="mr-2 h-4 w-4" /> Close Camera
+                  </Button>
+                </>
             )}
         </div>
-        {isCameraOpen && (
-             <Button onClick={handleCapture} disabled={!isCameraOpen}>
-                <Camera className="mr-2 h-4 w-4" /> Capture
-            </Button>
-        )}
       </CardContent>
       <CardFooter>
         <Button onClick={handleAnalyze} disabled={isLoading || !preview} className="w-full">
@@ -415,5 +396,3 @@ export function ScanCropPage() {
     </div>
   );
 }
-
-    
