@@ -1,7 +1,7 @@
 "use client"
 
+import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Progress } from "@/components/ui/progress"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import { Droplets, Thermometer, Tractor, Wheat, Info } from "lucide-react";
@@ -26,13 +26,7 @@ const generateYieldData = (farmSize: number) => {
   ].map(d => ({...d, yield: Math.round(d.yield)}));
 };
 
-const cropDistributionData = [
-  { name: 'Corn', value: 40 },
-  { name: 'Wheat', value: 25 },
-  { name: 'Soybeans', value: 20 },
-  { name: 'Potatoes', value: 15 },
-];
-const COLORS = ['#388E3C', '#AEEA00', '#FBC02D', '#FF7043'];
+const COLORS = ['#388E3C', '#AEEA00', '#FBC02D', '#FF7043', '#0288D1', '#673AB7'];
 
 export function DashboardPage() {
   const { user, loading: isAuthLoading } = useAuth();
@@ -52,6 +46,23 @@ export function DashboardPage() {
   const { data: activeCrops, isLoading: areCropsLoading } = useCollection<Crop>(cropsRef);
 
   const isLoading = isAuthLoading || isProfileLoading || areCropsLoading;
+
+  const cropDistributionData = useMemo(() => {
+    if (!activeCrops || activeCrops.length === 0) {
+      return [];
+    }
+
+    const distributionMap = new Map<string, number>();
+    activeCrops.forEach(crop => {
+      const currentArea = distributionMap.get(crop.name) || 0;
+      distributionMap.set(crop.name, currentArea + crop.areaPlanted);
+    });
+
+    return Array.from(distributionMap.entries()).map(([name, value]) => ({
+      name,
+      value,
+    }));
+  }, [activeCrops]);
 
   if (isLoading) {
     return <DashboardSkeleton />;
@@ -130,19 +141,26 @@ export function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Crop Distribution</CardTitle>
+            <CardDescription>Based on area planted</CardDescription>
           </CardHeader>
           <CardContent className="h-[300px] w-full">
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie data={cropDistributionData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
-                  {cropDistributionData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Legend />
-                <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
-              </PieChart>
-            </ResponsiveContainer>
+             {cropDistributionData.length > 0 ? (
+                <ResponsiveContainer>
+                  <PieChart>
+                    <Pie data={cropDistributionData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
+                      {cropDistributionData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Legend />
+                    <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex items-center justify-center h-full text-muted-foreground text-center">
+                    <p>No crop data to display.<br/>Add crops in "My Crops" to see distribution.</p>
+                </div>
+              )}
           </CardContent>
         </Card>
       </div>
@@ -216,5 +234,3 @@ function DashboardSkeleton() {
         </div>
     );
 }
-
-    
