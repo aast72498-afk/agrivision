@@ -1,116 +1,187 @@
 /**
- * @file Overview
- * This ruleset enforces a strict user-ownership model for user profiles, scan history, and crop data,
- * ensuring that only authenticated users can access their own information. Public profiles for experts
- * are stored in a separate collection accessible to all users.
+ * @file AgriVision Firestore Security Rules
+ * @version Prototyping Mode
+ *
+ * @description This ruleset enforces a strict user-ownership model for private user data (profiles, scans, crops) and provides public read access to expert profiles.
  *
  * Data Structure:
- * - /users/{userId}/profiles/main: User profile data, accessible only to the user with the matching userId.
- * - /experts/{expertId}: Public profiles of experts, accessible to all users.
- * - /users/{userId}/scans/{scanId}: Scan history data, accessible only to the user with the matching userId.
- * - /users/{userId}/crops/{cropId}: Crop data, accessible only to the user with the matching userId.
+ * - /users/{userId}/profiles/main: User profile data. Accessible only by the user.
+ * - /users/{userId}/scans/{scanId}: Scan history data. Accessible only by the user.
+ * - /users/{userId}/crops/{cropId}: Crop data. Accessible only by the user.
+ * - /experts/{expertId}: Expert profiles. Publicly readable. The expertId is the same as the user's UID.
  *
  * Key Security Decisions:
- * - User-specific data (profiles, scans, crops) is strictly limited to the owning user.
- * - Expert profiles are publicly readable.
- * - Listing of experts is allowed for all users.
- * - No data validation is performed beyond ownership checks to facilitate rapid prototyping.
+ * - User data (profiles, scans, crops) is strictly owned by the user, enforced via path-based ownership.
+ * - Expert profiles are publicly readable but can only be created and modified by authenticated experts.
+ * - Listing of user subcollections (scans, crops) is allowed only for the owning user.
+ * - No schema validation is performed during this prototyping phase, except for authorization-critical fields.
  *
  * Denormalization for Authorization:
- * - User-specific data is nested under /users/{userId} to avoid requiring get() calls to verify ownership.
+ * - The `userId` is embedded in the path for user-owned resources, enabling easy authorization without additional `get()` calls.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Checks if the request is authenticated.
-     * @return {boolean} True if the request is authenticated, false otherwise.
+     * @description Checks if the request is made by an authenticated user.
+     * @returns {boolean} True if the user is signed in, false otherwise.
      */
     function isSignedIn() {
       return request.auth != null;
     }
 
     /**
-     * @description Checks if the request is made by the owner of the resource.
-     * @param {string} userId - The user ID to compare against the request's auth UID.
-     * @return {boolean} True if the request is made by the owner, false otherwise.
+     * @description Checks if the authenticated user ID matches the provided user ID.
+     * @param {string} userId - The user ID to compare against the authenticated user's ID.
+     * @returns {boolean} True if the user IDs match, false otherwise.
      */
     function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-     /**
-     * @description Checks if the request is made by the existing owner of the resource.
-     * @param {string} userId - The user ID to compare against the request's auth UID.
-     * @return {boolean} True if the request is made by the owner and the document exists, false otherwise.
-     */
-    function isExistingOwner(userId) {
-      return existsAfter(/databases/$(database)/documents/users/$(userId)/profiles/main);
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     /**
-     * @description Defines access rules for user profile data.
+     * @description Checks if the authenticated user is the owner and the resource exists.
+     * @param {string} userId - The user ID to compare against the authenticated user's ID.
+     * @returns {boolean} True if the user IDs match and the resource exists.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && existsAfter(/databases/$(database)/documents/users/$(userId)/profiles/main);
+    }
+
+    /**
+     * @description Defines global admin roles (currently unused).
+     * @returns {boolean} Always false in this version.
+     */
+    function isAdmin() {
+      return false;
+    }
+
+    /**
+     * @description Security rules for /users/{userId}/profiles/main
      * @path /users/{userId}/profiles/main
-     * @allow (get, create, update, delete) if the user is the owner of the profile.
-     * @deny (get) if the user is not authenticated.
-     * @deny (create, update, delete) if the user is not the owner of the profile.
-     * @principle Enforces document ownership for writes.
+     * @allow (get) Signed-in user with matching UID can get their own profile.
+     *   Request: auth={uid: "user123"}, method=get, path=/databases/(default)/documents/users/user123/profiles/main
+     * @deny (get) Signed-in user cannot get another user's profile.
+     *   Request: auth={uid: "user456"}, method=get, path=/databases/(default)/documents/users/user123/profiles/main
+     * @allow (create) Signed-in user with matching UID can create their own profile.
+     *   Request: auth={uid: "user123"}, method=create, path=/databases/(default)/documents/users/user123/profiles/main, data={userId: "user123"}
+     * @deny (create) Signed-in user cannot create a profile with a mismatched UID.
+     *   Request: auth={uid: "user456"}, method=create, path=/databases/(default)/documents/users/user123/profiles/main, data={userId: "user123"}
+     * @allow (update) Signed-in user with matching UID can update their own profile.
+     *   Request: auth={uid: "user123"}, method=update, path=/databases/(default)/documents/users/user123/profiles/main, data={userId: "user123", fullName: "Updated Name"}
+     * @deny (update) Signed-in user cannot update another user's profile.
+     *   Request: auth={uid: "user456"}, method=update, path=/databases/(default)/documents/users/user123/profiles/main, data={userId: "user123", fullName: "Updated Name"}
+     * @allow (delete) Signed-in user with matching UID can delete their own profile.
+     *   Request: auth={uid: "user123"}, method=delete, path=/databases/(default)/documents/users/user123/profiles/main
+     * @deny (delete) Signed-in user cannot delete another user's profile.
+     *   Request: auth={uid: "user456"}, method=delete, path=/databases/(default)/documents/users/user123/profiles/main
+     * @principle Enforces document ownership for all operations.
      */
     match /users/{userId}/profiles/main {
       allow get: if isOwner(userId);
-      allow list: if false; // Listing profiles is not permitted.
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) && isSignedIn();
-      allow delete: if isOwner(userId) && isSignedIn();
+      allow list: if false; // Not designed to be listable
+
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isOwner(userId) && isExistingOwner(userId) && request.resource.data.userId == userId;
+      allow delete: if isOwner(userId) && isExistingOwner(userId);
     }
 
     /**
-     * @description Defines access rules for expert profiles.
+     * @description Security rules for /experts/{expertId}
      * @path /experts/{expertId}
-     * @allow (get, list) to everyone.
-     * @allow (create) if the expertId matches the authenticated user's ID.
-     * @allow (update, delete) if the expertId matches the authenticated user's ID and the document exists.
-     * @deny (create, update, delete) if the expertId does not match the authenticated user's ID.
-     * @principle Allows public read access to expert profiles while enforcing ownership for writes.
+     * @allow (get, list) Anyone can read expert profiles.
+     *   Request: method=get, path=/databases/(default)/documents/experts/expert123
+     *   Request: method=list, path=/databases/(default)/documents/experts
+     * @allow (create) Only a signed-in user with a matching expertId can create an expert profile.
+     *   Request: auth={uid: "expert123"}, method=create, path=/databases/(default)/documents/experts/expert123, data={userId: "expert123"}
+     * @deny (create) A signed-in user cannot create an expert profile with a mismatched expertId.
+     *   Request: auth={uid: "user456"}, method=create, path=/databases/(default)/documents/experts/expert123, data={userId: "expert123"}
+     * @allow (update) Only the signed-in expert with a matching expertId can update their profile.
+     *   Request: auth={uid: "expert123"}, method=update, path=/databases/(default)/documents/experts/expert123, data={userId: "expert123", fullName: "Updated Name"}
+     * @deny (update) A signed-in user cannot update another expert's profile.
+     *   Request: auth={uid: "user456"}, method=update, path=/databases/(default)/documents/experts/expert123, data={userId: "expert123", fullName: "Updated Name"}
+     * @allow (delete) Only the signed-in expert with a matching expertId can delete their profile.
+     *   Request: auth={uid: "expert123"}, method=delete, path=/databases/(default)/documents/experts/expert123
+     * @deny (delete) A signed-in user cannot delete another expert's profile.
+     *   Request: auth={uid: "user456"}, method=delete, path=/databases/(default)/documents/experts/expert123
+     * @principle Public read access, owner-only writes for experts.
      */
     match /experts/{expertId} {
-      allow get, list: if true;
-      allow create: if isOwner(expertId);
-      allow update: if isOwner(expertId) && isSignedIn();
-      allow delete: if isOwner(expertId) && isSignedIn();
+      allow get: if true;
+      allow list: if true;
+
+      allow create: if isOwner(expertId) && request.resource.data.userId == expertId;
+      allow update: if isOwner(expertId) && request.resource.data.userId == expertId;
+      allow delete: if isOwner(expertId);
     }
 
     /**
-     * @description Defines access rules for scan history data.
+     * @description Security rules for /users/{userId}/scans/{scanId}
      * @path /users/{userId}/scans/{scanId}
-     * @allow (get, create, update, delete) if the user is the owner of the scan history.
-     * @deny (get) if the user is not authenticated.
-     * @deny (create, update, delete) if the user is not the owner of the scan history.
-     * @principle Enforces document ownership for writes.
+     * @allow (get) Signed-in user with matching UID can get their own scan.
+     *   Request: auth={uid: "user123"}, method=get, path=/databases/(default)/documents/users/user123/scans/scan1
+     * @deny (get) Signed-in user cannot get another user's scan.
+     *   Request: auth={uid: "user456"}, method=get, path=/databases/(default)/documents/users/user123/scans/scan1
+     * @allow (list) Signed-in user with matching UID can list their own scans.
+     *   Request: auth={uid: "user123"}, method=list, path=/databases/(default)/documents/users/user123/scans
+     * @deny (list) Signed-in user cannot list another user's scans.
+     *   Request: auth={uid: "user456"}, method=list, path=/databases/(default)/documents/users/user123/scans
+     * @allow (create) Signed-in user with matching UID can create a scan in their own scans collection.
+     *   Request: auth={uid: "user123"}, method=create, path=/databases/(default)/documents/users/user123/scans/scan1, data={userId: "user123"}
+     * @deny (create) Signed-in user cannot create a scan for another user.
+     *   Request: auth={uid: "user456"}, method=create, path=/databases/(default)/documents/users/user123/scans/scan1, data={userId: "user123"}
+     * @allow (update) Signed-in user with matching UID can update their own scan.
+     *   Request: auth={uid: "user123"}, method=update, path=/databases/(default)/documents/users/user123/scans/scan1, data={userId: "user123", diagnosis: "Updated"}
+     * @deny (update) Signed-in user cannot update another user's scan.
+     *   Request: auth={uid: "user456"}, method=update, path=/databases/(default)/documents/users/user123/scans/scan1, data={userId: "user123", diagnosis: "Updated"}
+     * @allow (delete) Signed-in user with matching UID can delete their own scan.
+     *   Request: auth={uid: "user123"}, method=delete, path=/databases/(default)/documents/users/user123/scans/scan1
+     * @deny (delete) Signed-in user cannot delete another user's scan.
+     *   Request: auth={uid: "user456"}, method=delete, path=/databases/(default)/documents/users/user123/scans/scan1
+     * @principle Enforces document ownership for all operations.
      */
     match /users/{userId}/scans/{scanId} {
       allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) && isSignedIn();
-      allow delete: if isOwner(userId) && isSignedIn();
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isOwner(userId) && isOwner(userId) && request.resource.data.userId == userId;
+      allow delete: if isOwner(userId) && isOwner(userId);
     }
 
     /**
-     * @description Defines access rules for crop data.
+     * @description Security rules for /users/{userId}/crops/{cropId}
      * @path /users/{userId}/crops/{cropId}
-     * @allow (get, create, update, delete) if the user is the owner of the crop data.
-     * @deny (get) if the user is not authenticated.
-     * @deny (create, update, delete) if the user is not the owner of the crop data.
-     * @principle Enforces document ownership for writes.
+     * @allow (get) Signed-in user with matching UID can get their own crop.
+     *   Request: auth={uid: "user123"}, method=get, path=/databases/(default)/documents/users/user123/crops/crop1
+     * @deny (get) Signed-in user cannot get another user's crop.
+     *   Request: auth={uid: "user456"}, method=get, path=/databases/(default)/documents/users/user123/crops/crop1
+     * @allow (list) Signed-in user with matching UID can list their own crops.
+     *   Request: auth={uid: "user123"}, method=list, path=/databases/(default)/documents/users/user123/crops
+     * @deny (list) Signed-in user cannot list another user's crops.
+     *   Request: auth={uid: "user456"}, method=list, path=/databases/(default)/documents/users/user123/crops
+     * @allow (create) Signed-in user with matching UID can create a crop in their own crops collection.
+     *   Request: auth={uid: "user123"}, method=create, path=/databases/(default)/documents/users/user123/crops/crop1, data={userId: "user123"}
+     * @deny (create) Signed-in user cannot create a crop for another user.
+     *   Request: auth={uid: "user456"}, method=create, path=/databases/(default)/documents/users/user123/crops/crop1, data={userId: "user123"}
+     * @allow (update) Signed-in user with matching UID can update their own crop.
+     *   Request: auth={uid: "user123"}, method=update, path=/databases/(default)/documents/users/user123/crops/crop1, data={userId: "user123", name: "Updated Crop"}
+     * @deny (update) Signed-in user cannot update another user's crop.
+     *   Request: auth={uid: "user456"}, method=update, path=/databases/(default)/documents/users/user123/crops/crop1, data={userId: "user123", name: "Updated Crop"}
+     * @allow (delete) Signed-in user with matching UID can delete their own crop.
+     *   Request: auth={uid: "user123"}, method=delete, path=/databases/(default)/documents/users/user123/crops/crop1
+     * @deny (delete) Signed-in user cannot delete another user's crop.
+     *   Request: auth={uid: "user456"}, method=delete, path=/databases/(default)/documents/users/user123/crops/crop1
+     * @principle Enforces document ownership for all operations.
      */
     match /users/{userId}/crops/{cropId} {
       allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId) && isSignedIn();
-      allow delete: if isOwner(userId) && isSignedIn();
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isOwner(userId) && isOwner(userId) && request.resource.data.userId == userId;
+      allow delete: if isOwner(userId) && isOwner(userId);
     }
   }
 }
