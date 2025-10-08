@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { AgriBotIcon } from './icons';
+import { AgriVisionLogo } from './icons';
 import { Send, Bot, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { agriChatbot } from '@/ai/flows/agri-chatbot';
@@ -62,14 +62,14 @@ export function Chatbot() {
         className="fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg z-50 animate-pulse bg-accent hover:bg-accent/90"
         size="icon"
       >
-        <AgriBotIcon className="h-9 w-9 text-accent-foreground" />
+        <AgriVisionLogo className="h-9 w-9 text-accent-foreground" />
         <span className="sr-only">Open AgriBot</span>
       </Button>
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
         <SheetContent className="flex flex-col">
           <SheetHeader>
             <SheetTitle className="flex items-center gap-2">
-                <AgriBotIcon className="w-6 h-6 text-primary" />
+                <AgriVisionLogo className="w-6 h-6 text-primary" />
                 AgriBot Assistant
             </SheetTitle>
             <SheetDescription>
