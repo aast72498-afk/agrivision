@@ -17,7 +17,6 @@ const navItems: { name: string; view: ViewType }[] = [
   { name: 'Carbon Footprint', view: 'carbon' },
   { name: 'Leaderboard', view: 'leaderboard' },
   { name: 'Weather & News', view: 'weather' },
-  { name: 'Profile', view: 'profile' },
 ];
 
 export function Header({ activeView, setActiveView }: HeaderProps) {
@@ -32,7 +31,7 @@ export function Header({ activeView, setActiveView }: HeaderProps) {
             </span>
           </button>
         </div>
-        <nav className="hidden md:flex items-center space-x-6 text-sm font-medium">
+        <nav className="flex-1 items-center space-x-6 text-sm font-medium hidden md:flex">
           {navItems.map((item) => (
             <button
               key={item.name}
@@ -46,6 +45,11 @@ export function Header({ activeView, setActiveView }: HeaderProps) {
             </button>
           ))}
         </nav>
+        <div className="flex items-center gap-4">
+             <Button onClick={() => setActiveView('profile')}>
+                Sign In
+            </Button>
+        </div>
       </div>
     </header>
   );

@@ -49,11 +49,15 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
 
   const onSubmit = async (data: AuthFormValues) => {
     setIsLoading(true);
+    // In a real app, you would call Firebase here.
+    // For this demo, we'll just show a toast.
+    console.log('Auth data:', data);
     toast({
-      variant: "destructive",
-      title: "Authentication Disabled",
-      description: "Sign-in is temporarily disabled.",
+      variant: 'destructive',
+      title: 'Authentication Disabled',
+      description: 'Sign-in is for demonstration only and is not connected to a backend.',
     });
+    // handleOpenChange(false); // Optionally close the dialog on "success"
     setIsLoading(false);
   };
 
@@ -64,18 +68,20 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
           <AgriVisionLogo className="h-10 w-auto text-primary" />
           <DialogTitle className="text-2xl font-bold">{isLoginView ? 'Welcome Back' : 'Create an Account'}</DialogTitle>
           <DialogDescription>
-            Authentication is currently disabled.
+            Enter your credentials to {isLoginView ? 'log in to' : 'create'} your account.
+            <br/>
+            (This is for demo purposes only)
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 py-4">
           <div className="grid gap-2">
             <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" placeholder="name@example.com" {...register('email')} disabled />
+            <Input id="email" type="email" placeholder="name@example.com" {...register('email')} />
             {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" {...register('password')} disabled />
+            <Input id="password" type="password" {...register('password')} />
             {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
           </div>
           <Button type="submit" disabled={isLoading} className="w-full">
