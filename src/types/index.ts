@@ -1,4 +1,4 @@
-import type { User } from 'firebase/auth';
+import type { User, Auth } from 'firebase/auth';
 
 export type UserProfile = {
   fullName: string;
@@ -39,4 +39,5 @@ export interface AuthContextType {
   user: User | null;
   loading: boolean;
   appId: string;
+  auth: Auth | null;
 }

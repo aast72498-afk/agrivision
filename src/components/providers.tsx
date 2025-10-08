@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, createContext } from 'react';
-import { getAuth, onAuthStateChanged, signInAnonymously, signInWithCustomToken, User } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInAnonymously, User, Auth } from 'firebase/auth';
 import { firebaseApp } from '@/firebase/client';
 import type { AuthContextType } from '@/types';
 
@@ -9,49 +9,41 @@ export const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
   appId: '',
+  auth: null,
 });
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [appId] = useState(process.env.NEXT_PUBLIC_APP_ID ?? '__APP_ID__');
+  const [auth, setAuth] = useState<Auth | null>(null);
 
   useEffect(() => {
-    const auth = getAuth(firebaseApp);
-    const initialAuthToken = process.env.NEXT_PUBLIC_INITIAL_AUTH_TOKEN;
+    const authInstance = getAuth(firebaseApp);
+    setAuth(authInstance);
 
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
-      setLoading(false);
-    });
-
-    const signIn = async () => {
-      if (auth.currentUser) {
-        setUser(auth.currentUser);
+    const unsubscribe = onAuthStateChanged(authInstance, async (user) => {
+      if (user) {
+        setUser(user);
         setLoading(false);
-        return;
-      }
-
-      try {
-        if (initialAuthToken) {
-          await signInWithCustomToken(auth, initialAuthToken);
-        } else {
-          await signInAnonymously(auth);
+      } else {
+        try {
+          // Try to sign in anonymously if no user is present
+          const userCredential = await signInAnonymously(authInstance);
+          setUser(userCredential.user);
+        } catch (error) {
+          console.error("Failed to sign in anonymously:", error);
+        } finally {
+          setLoading(false);
         }
-      } catch (error) {
-        console.error("Failed to sign in:", error);
-      } finally {
-        setLoading(false);
       }
-    };
-
-    signIn();
+    });
 
     return () => unsubscribe();
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, appId }}>
+    <AuthContext.Provider value={{ user, loading, appId, auth }}>
       {children}
     </AuthContext.Provider>
   );

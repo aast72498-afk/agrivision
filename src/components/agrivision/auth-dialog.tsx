@@ -16,8 +16,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { firebaseApp } from '@/firebase/client';
 import { AgriVisionLogo } from './icons';
+import { useAuth as useFirebaseAuth } from '@/hooks/use-auth';
 
 const authSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -36,7 +36,7 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
   const [isLoginView, setIsLoginView] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
-  const auth = getAuth(firebaseApp);
+  const { auth } = useFirebaseAuth();
 
   const { register, handleSubmit, formState: { errors }, reset } = useForm<AuthFormValues>({
     resolver: zodResolver(authSchema),
@@ -52,6 +52,15 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
 
   const onSubmit = async (data: AuthFormValues) => {
     setIsLoading(true);
+    if (!auth) {
+      toast({
+        variant: "destructive",
+        title: "Authentication Failed",
+        description: "Firebase Auth is not initialized.",
+      });
+      setIsLoading(false);
+      return;
+    }
     try {
       if (isLoginView) {
         await signInWithEmailAndPassword(auth, data.email, data.password);
