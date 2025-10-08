@@ -1,85 +1,150 @@
 /**
- * @file Firestore Security Rules for AgriVision Platform
- * @description This ruleset enforces a strict user-ownership model, where users can only access their own profiles and scan history data.
+ * @fileoverview Firestore Security Rules for AgriVision Platform
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model.  Each user's data (profile, scans, crops) is stored under their unique user ID,
+ * ensuring that only the authenticated user can access their own information.
  *
  * Data Structure:
- * - User profiles are stored under `/users/{userId}/profiles/main`.
- * - Scan history data is stored under `/users/{userId}/scans/{scanId}`.
+ * - /users/{userId}/profiles/main:  User profile data.
+ * - /users/{userId}/scans/{scanId}: Scan history entries.
+ * - /users/{userId}/crops/{cropId}: Crop management data.
  *
  * Key Security Decisions:
- * - User listing is implicitly disallowed by the rules structure.
- * - The rules strictly enforce that the authenticated user ID must match the `userId` path segment for all read and write operations.
- * - Data validation is limited to ensuring path consistency and preventing changes to the `userId` field after creation.
+ * - Users can only access their own data via the `userId` path segment.
+ * - Data validation is relaxed during prototyping, focusing on ownership.
  *
- * Authorization Independence: The data structure avoids the need for `get()` calls in security rules by using path-based ownership.
+ * Denormalization for Authorization:
+ * The data structure is designed to avoid the need for complex `get()` calls in security rules.
+ * The `userId` is embedded in the document path, allowing rules to efficiently verify ownership without additional reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Secure access to user profile data. Only the authenticated user can read or write their own profile.
+     * @description Enforces access control for UserProfile documents. Only the authenticated user can read and write their profile.
      * @path /users/{userId}/profiles/main
-     * @allow (create, update, get, delete) if the authenticated user's ID matches the `userId` path segment.
-     *   Example: A user with UID "user123" can create, update, get, or delete the document at /users/user123/profiles/main.
-     * @deny (create, update, get, delete) if the authenticated user's ID does not match the `userId` path segment.
-     *   Example: A user with UID "user456" cannot access the document at /users/user123/profiles/main.
-     * @principle Enforces document ownership for writes and reads.
+     * @allow (create) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can create their profile if userId matches auth.uid.
+     * @allow (get) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can read their profile.
+     * @allow (update) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can update their profile.
+     * @allow (delete) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can delete their profile.
+     * @deny (create) User 'someoneElseId' cannot create a profile under another user's ID.
+     * @deny (get) User 'someoneElseId' cannot read another user's profile.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
      */
     match /users/{userId}/profiles/main {
-      // Allow read access if the user is signed in and the requested userId matches the authenticated user's ID.
+      // Helper function to check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Helper function to check if the requested user id matches the authenticated user id
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      // Helper function to check if the user is an existing owner
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+      
+      // Allow gets and lists if the user is signed in and owns the profile
       allow get: if isSignedIn() && isOwner(userId);
       allow list: if false;
 
-      // Allow the user to create their profile if the user is signed in and the requested userId matches the authenticated user's ID.
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+      // Allow creation if the user is signed in and owns the profile
+      allow create: if isSignedIn() && isOwner(userId);
 
-      // Allow the user to update their profile if the user is signed in, the requested userId matches the authenticated user's ID,
-      // and the userId field in the document remains unchanged.
-      allow update: if isSignedIn() && isOwner(userId) && resource.data.userId == userId;
+      // Allow updates if the user is signed in, owns the profile, and the profile exists
+      allow update: if isSignedIn() && isExistingOwner(userId);
 
-      // Allow the user to delete their profile if the user is signed in and the requested userId matches the authenticated user's ID.
+      // Allow deletes if the user is signed in, owns the profile, and the profile exists
       allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
     /**
-     * @description Secure access to scan history data. Only the authenticated user can read or write their own scan history.
+     * @description Enforces access control for ScanHistory documents. Only the authenticated user can read and write their scans.
      * @path /users/{userId}/scans/{scanId}
-     * @allow (create, update, get, delete) if the authenticated user's ID matches the `userId` path segment.
-     *   Example: A user with UID "user123" can create, update, get, or delete the document at /users/user123/scans/scan456.
-     * @deny (create, update, get, delete) if the authenticated user's ID does not match the `userId` path segment.
-     *   Example: A user with UID "user456" cannot access the document at /users/user123/scans/scan456.
-     * @principle Enforces document ownership for writes and reads.
+     * @allow (create) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can create a scan if userId matches auth.uid.
+     * @allow (get) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can read their scan.
+     * @allow (list) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can list their scans.
+     * @allow (update) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can update their scan.
+     * @allow (delete) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can delete their scan.
+     * @deny (create) User 'someoneElseId' cannot create a scan under another user's ID.
+     * @deny (get) User 'someoneElseId' cannot read another user's scan.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
      */
     match /users/{userId}/scans/{scanId} {
-       // Allow read access if the user is signed in and the requested userId matches the authenticated user's ID.
+      // Helper function to check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Helper function to check if the requested user id matches the authenticated user id
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      // Helper function to check if the user is an existing owner
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+      
+      // Allow gets and lists if the user is signed in and owns the profile
       allow get: if isSignedIn() && isOwner(userId);
       allow list: if isSignedIn() && isOwner(userId);
 
-      // Allow the user to create a scan history entry if the user is signed in and the requested userId matches the authenticated user's ID.
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+      // Allow creation if the user is signed in and owns the profile
+      allow create: if isSignedIn() && isOwner(userId);
 
-      // Allow the user to update a scan history entry if the user is signed in, the requested userId matches the authenticated user's ID,
-      // and the userId field in the document remains unchanged.
-      allow update: if isSignedIn() && isOwner(userId) && resource.data.userId == userId;
+      // Allow updates if the user is signed in, owns the profile, and the profile exists
+      allow update: if isSignedIn() && isExistingOwner(userId);
 
-      // Allow the user to delete a scan history entry if the user is signed in and the requested userId matches the authenticated user's ID.
+      // Allow deletes if the user is signed in, owns the profile, and the profile exists
       allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
-    // Helper function to determine if the user is signed in
-    function isSignedIn() {
-      return request.auth != null;
-    }
+    /**
+     * @description Enforces access control for Crop documents. Only the authenticated user can read and write their crops.
+     * @path /users/{userId}/crops/{cropId}
+     * @allow (create) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can create a crop if userId matches auth.uid.
+     * @allow (get) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can read their crop.
+     * @allow (list) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can list their crops.
+     * @allow (update) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can update their crop.
+     * @allow (delete) User '8Oy2hYVxKsNqJSQjPfgW77mTkMr1' can delete their crop.
+     * @deny (create) User 'someoneElseId' cannot create a crop under another user's ID.
+     * @deny (get) User 'someoneElseId' cannot read another user's crop.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
+     */
+    match /users/{userId}/crops/{cropId} {
+      // Helper function to check if the user is signed in
+      function isSignedIn() {
+        return request.auth != null;
+      }
 
-    // Helper function to determine if the user is the owner of the document.
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
+      // Helper function to check if the requested user id matches the authenticated user id
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
 
-    // Helper function to determine if the user is the existing owner of the document.
-    function isExistingOwner(userId) {
-      return isSignedIn() && isOwner(userId) && resource != null;
+      // Helper function to check if the user is an existing owner
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+      
+      // Allow gets and lists if the user is signed in and owns the profile
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+
+      // Allow creation if the user is signed in and owns the profile
+      allow create: if isSignedIn() && isOwner(userId);
+
+      // Allow updates if the user is signed in, owns the profile, and the profile exists
+      allow update: if isSignedIn() && isExistingOwner(userId);
+
+      // Allow deletes if the user is signed in, owns the profile, and the profile exists
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
   }
 }
