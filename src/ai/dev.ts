@@ -6,3 +6,4 @@ import '@/ai/flows/store-ai-scan-results.ts';
 import '@/ai/flows/analyze-sand-image-and-provide-advice.ts';
 import '@/ai/flows/fetch-agri-news-and-weather.ts';
 import '@/ai/flows/get-climate-disease-risk.ts';
+import '@/ai/flows/agri-chatbot.ts';
