@@ -62,7 +62,7 @@ export function Chatbot() {
         className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-50 animate-pulse bg-accent hover:bg-accent/90"
         size="icon"
       >
-        <AgriVisionLogo className="h-8 w-8 text-accent-foreground" />
+        <AgriVisionLogo className="h-10 w-10 text-accent-foreground" />
         <span className="sr-only">Open AgriBot</span>
       </Button>
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
