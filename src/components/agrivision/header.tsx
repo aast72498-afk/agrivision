@@ -7,10 +7,11 @@ import { cn } from '@/lib/utils';
 import type { ViewType } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { getAuth, signOut } from 'firebase/auth';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { User as UserIcon, LogOut, Languages, Wheat } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu';
+import { User as UserIcon, LogOut, Languages, Wheat, Sun, Moon } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { ThemeToggle } from './theme-toggle';
+import { useTheme } from 'next-themes';
 
 
 interface HeaderProps {
@@ -22,6 +23,7 @@ interface HeaderProps {
 export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps) {
   const { user, auth } = useAuth();
   const { t, i18n } = useTranslation();
+  const { setTheme } = useTheme();
 
   const changeLanguage = (lng: string) => {
     i18n.changeLanguage(lng);
@@ -69,23 +71,6 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
           ))}
         </nav>
         <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon">
-                  <Languages className="h-[1.2rem] w-[1.2rem]" />
-                  <span className="sr-only">Change language</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => changeLanguage('en')}>English</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => changeLanguage('mr')}>मराठी</DropdownMenuItem>
-                <DropdownMenuItem>हिन्दी</DropdownMenuItem>
-                <DropdownMenuItem>தமிழ்</DropdownMenuItem>
-                <DropdownMenuItem>ગુજરાતી</DropdownMenuItem>
-                <DropdownMenuItem>മലയാളം</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -115,6 +100,33 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
                     <span>{t('profile.myCrops')}</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
+                   <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <Languages className="mr-2 h-4 w-4" />
+                      <span>Language</span>
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <DropdownMenuItem onClick={() => changeLanguage('en')}>English</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => changeLanguage('mr')}>मराठी</DropdownMenuItem>
+                      <DropdownMenuItem>हिन्दी</DropdownMenuItem>
+                      <DropdownMenuItem>தமிழ்</DropdownMenuItem>
+                      <DropdownMenuItem>ગુજરાતી</DropdownMenuItem>
+                      <DropdownMenuItem>മലയാളം</DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <Sun className="mr-2 h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+                      <Moon className="absolute mr-2 h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+                      <span>Theme</span>
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      <DropdownMenuItem onClick={() => setTheme("light")}>Light</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setTheme("dark")}>Dark</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setTheme("system")}>System</DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleSignOut}>
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>{t('auth.logout')}</span>
@@ -122,9 +134,28 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Button onClick={onSignInClick}>
-                  {t('auth.signIn')}
-              </Button>
+             <>
+                <ThemeToggle />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon">
+                      <Languages className="h-[1.2rem] w-[1.2rem]" />
+                      <span className="sr-only">Change language</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => changeLanguage('en')}>English</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => changeLanguage('mr')}>मराठी</DropdownMenuItem>
+                    <DropdownMenuItem>हिन्दी</DropdownMenuItem>
+                    <DropdownMenuItem>தமிழ்</DropdownMenuItem>
+                    <DropdownMenuItem>ગુજરાતી</DropdownMenuItem>
+                    <DropdownMenuItem>മലയാളം</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button onClick={onSignInClick}>
+                    {t('auth.signIn')}
+                </Button>
+             </>
             )}
         </div>
       </div>
