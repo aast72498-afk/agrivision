@@ -11,13 +11,14 @@ import { analyzeSandImageAndProvideAdvice } from '@/ai/flows/analyze-sand-image-
 import { storeAIScanResults } from '@/ai/flows/store-ai-scan-results';
 import { useAuth } from '@/hooks/use-auth';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Upload, List, Sparkles, AlertTriangle, Leaf, Info, Image as ImageIcon, Camera, VideoOff } from 'lucide-react';
+import { Upload, List, Sparkles, AlertTriangle, Leaf, Info, Image as ImageIcon, Camera, VideoOff, Percent, Droplets, FlaskConical } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import type { AnalyzeCropImageAndProvideAdviceOutput, AnalyzeSandImageAndProvideAdviceOutput, ScanResult } from '@/types';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Progress } from '../ui/progress';
 
 
 // Utility to resize image from a data URI
@@ -59,7 +60,7 @@ export function ScanCropPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'crop' | 'sand'>('crop');
   const [isCameraOpen, setIsCameraOpen] = useState(false);
-  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [hasCameraPermission, setHasCameraPermission] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -77,31 +78,30 @@ export function ScanCropPage() {
   const { data: scanHistory, isLoading: isHistoryLoading } = useCollection<ScanResult>(scanHistoryRef);
 
   useEffect(() => {
+    // Clean up camera stream when component unmounts
     return () => {
       stopCamera();
     };
   }, []);
 
   const startCamera = async () => {
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        setHasCameraPermission(true);
-        setIsCameraOpen(true);
-        setPreview(null);
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-      } catch (err) {
-        console.error("Error accessing camera: ", err);
-        setHasCameraPermission(false);
-        setIsCameraOpen(false);
-        toast({
-          variant: "destructive",
-          title: "Camera access denied",
-          description: "Please enable camera permissions in your browser settings.",
-        });
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      setHasCameraPermission(true);
+      setIsCameraOpen(true);
+      setPreview(null);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
       }
+    } catch (err) {
+      console.error("Error accessing camera: ", err);
+      setHasCameraPermission(false);
+      setIsCameraOpen(false);
+      toast({
+        variant: "destructive",
+        title: "Camera access denied",
+        description: "Please enable camera permissions in your browser settings.",
+      });
     }
   };
 
@@ -126,6 +126,7 @@ export function ScanCropPage() {
     if (videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
+      if (video.videoWidth === 0) return; // Wait for video to be ready
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       const context = canvas.getContext('2d');
@@ -200,7 +201,16 @@ export function ScanCropPage() {
     <div className="space-y-6 text-sm">
         {cropAnalysisResult && (
             <>
-                <InfoBlock title="Scan Crop" content={cropAnalysisResult.cropName} icon={Leaf} />
+                <InfoBlock title="Scanned Crop" content={cropAnalysisResult.cropName} icon={Leaf} />
+                <div className="space-y-2">
+                    <h3 className="font-semibold text-lg flex items-center gap-2 text-primary">
+                        <Percent className="w-5 h-5" /> Health Score
+                    </h3>
+                    <div className="flex items-center gap-4">
+                        <Progress value={cropAnalysisResult.healthScore} className="w-full" />
+                        <span className="font-bold text-lg">{cropAnalysisResult.healthScore}%</span>
+                    </div>
+                </div>
                 <InfoBlock title="Diagnosis" content={cropAnalysisResult.diagnosis} icon={AlertTriangle} destructive />
                 <InfoBlock title="AI-Powered Advice" content={cropAnalysisResult.advice} icon={Sparkles} />
                 <InfoBlock title="Climate Prediction" content={cropAnalysisResult.climatePrediction} icon={Info} />
@@ -212,11 +222,29 @@ export function ScanCropPage() {
         )}
         {sandAnalysisResult && (
             <>
-                <InfoBlock title="Scan Sand" content="Soil Analysis" icon={Leaf} />
-                <InfoBlock title="Capacity to Grow" content={sandAnalysisResult.capacityToGrow} icon={Info} />
+                <InfoBlock title="Capacity to Grow" content={sandAnalysisResult.capacityToGrow} icon={Leaf} />
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                      <h3 className="font-semibold text-lg flex items-center gap-2 text-primary">
+                          <Droplets className="w-5 h-5" /> Water Level
+                      </h3>
+                      <div className="flex items-center gap-2">
+                          <Progress value={sandAnalysisResult.waterPercentage} className="w-full" />
+                          <span className="font-bold">{sandAnalysisResult.waterPercentage}%</span>
+                      </div>
+                  </div>
+                  <div className="space-y-2">
+                      <h3 className="font-semibold text-lg flex items-center gap-2 text-primary">
+                          <FlaskConical className="w-5 h-5" /> Nutrient Level
+                      </h3>
+                      <div className="flex items-center gap-2">
+                          <Progress value={sandAnalysisResult.nutrientLevel} className="w-full" />
+                           <span className="font-bold">{sandAnalysisResult.nutrientLevel}%</span>
+                      </div>
+                  </div>
+                </div>
                 <InfoPesticides title="Pesticides for Growth" content={sandAnalysisResult.pesticidesForGrowth} icon={Info} />
                 <InfoBlock title="Water Needed" content={sandAnalysisResult.waterNeeded} icon={Info} />
-                <InfoBlock title="Water Percentage" content={sandAnalysisResult.waterPercentage} icon={Info} />
             </>
         )}
     </div>
@@ -266,16 +294,19 @@ export function ScanCropPage() {
         <div className="w-full h-64 rounded-lg border-2 border-dashed flex items-center justify-center bg-muted/50 overflow-hidden relative">
           <video ref={videoRef} className={`w-full h-full object-cover ${isCameraOpen ? 'block' : 'hidden'}`} autoPlay muted playsInline />
           <canvas ref={canvasRef} className="hidden"></canvas>
-          {!isCameraOpen && preview && (
+          
+          {preview && !isCameraOpen && (
             <Image src={preview} alt="Preview" width={256} height={256} className="max-h-full w-auto object-contain rounded-md" />
           )}
-          {!isCameraOpen && !preview && (
+
+          {!preview && !isCameraOpen && (
              <div className="text-center text-muted-foreground p-4">
               <ImageIcon className="mx-auto h-12 w-12" />
               <p>Image preview will appear here.</p>
             </div>
           )}
-          {hasCameraPermission === false && (
+
+          {!hasCameraPermission && (
              <Alert variant="destructive" className="m-4">
                 <AlertTitle>Camera Access Denied</AlertTitle>
                 <AlertDescription>
@@ -321,11 +352,11 @@ export function ScanCropPage() {
       <CardContent className="min-h-[400px] max-h-[500px] overflow-y-auto">
         {isLoading && (
           <div className="space-y-4 pt-4">
-            <Skeleton className="h-4 w-[100px]" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-[150px]" />
-            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-8 w-[150px]" />
+            <Skeleton className="h-6 w-full" />
             <Skeleton className="h-4 w-[120px]" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-4 w-[150px]" />
             <Skeleton className="h-16 w-full" />
           </div>
         )}

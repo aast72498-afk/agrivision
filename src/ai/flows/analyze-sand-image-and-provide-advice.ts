@@ -24,7 +24,8 @@ const AnalyzeSandImageAndProvideAdviceOutputSchema = z.object({
   capacityToGrow: z.string().describe('The capacity of the soil to grow a particular crop.'),
   pesticidesForGrowth: z.string().describe('Pesticides recommended for proper crop growth in this soil.'),
   waterNeeded: z.string().describe('The amount of water needed for crops in this soil.'),
-  waterPercentage: z.string().describe('The current water percentage in the soil.'),
+  waterPercentage: z.number().min(0).max(100).describe('The current water percentage in the soil, from 0-100.'),
+  nutrientLevel: z.number().min(0).max(100).describe('An overall nutrient level score for the soil, from 0-100.'),
 });
 export type AnalyzeSandImageAndProvideAdviceOutput = z.infer<typeof AnalyzeSandImageAndProvideAdviceOutputSchema>;
 
@@ -40,7 +41,7 @@ const prompt = ai.definePrompt({
   output: {schema: AnalyzeSandImageAndProvideAdviceOutputSchema},
   prompt: `You are an expert soil scientist. You will analyze the provided image of soil and provide recommendations.
 
-You will determine the soil's capacity to grow a particular crop, recommend pesticides for proper growth, estimate the water needed, and the current water percentage.
+You will determine the soil's capacity to grow a particular crop, recommend pesticides for proper growth, estimate the water needed, the current water percentage (as a number from 0-100), and an overall nutrient level score (from 0-100).
 
 Soil Image: {{media url=photoDataUri}}
 
@@ -49,7 +50,8 @@ Respond in the following format:
   "capacityToGrow": "[The capacity of the soil to grow a particular crop]",
   "pesticidesForGrowth": "[Pesticides recommended for proper crop growth in this soil]",
   "waterNeeded": "[The amount of water needed for crops in this soil]",
-  "waterPercentage": "[The current water percentage in the soil]"
+  "waterPercentage": [The current water percentage in the soil as a number from 0-100],
+  "nutrientLevel": [An overall nutrient level score from 0-100]
 }
 `,
 });
