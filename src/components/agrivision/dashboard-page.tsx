@@ -7,10 +7,10 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, 
 import { Droplets, Thermometer, Tractor, Wheat, Info } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useDoc } from "@/firebase/firestore/use-doc";
-import { doc } from 'firebase/firestore';
+import { useCollection } from "@/firebase/firestore/use-collection";
+import { doc, collection } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
-import type { UserProfile } from '@/types';
-import { Button } from "../ui/button";
+import type { UserProfile, Crop } from '@/types';
 import { Skeleton } from "../ui/skeleton";
 
 // Mock data generation functions
@@ -34,13 +34,6 @@ const cropDistributionData = [
 ];
 const COLORS = ['#388E3C', '#AEEA00', '#FBC02D', '#FF7043'];
 
-const activeCrops = [
-    { name: 'Corn', type: 'Grain', health: 92, status: 'Healthy' },
-    { name: 'Wheat', type: 'Grain', health: 85, status: 'Healthy' },
-    { name: 'Soybeans', type: 'Legume', health: 95, status: 'Flowering' },
-    { name: 'Potatoes', type: 'Tuber', health: 78, status: 'Needs Attention' },
-];
-
 export function DashboardPage() {
   const { user, loading: isAuthLoading } = useAuth();
   const firestore = useFirestore();
@@ -50,9 +43,17 @@ export function DashboardPage() {
     return doc(firestore, 'users', user.uid, 'profiles', 'main');
   }, [user, firestore]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+  const cropsRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return collection(firestore, 'users', user.uid, 'crops');
+  }, [user, firestore]);
 
-  if (isAuthLoading || isProfileLoading) {
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+  const { data: activeCrops, isLoading: areCropsLoading } = useCollection<Crop>(cropsRef);
+
+  const isLoading = isAuthLoading || isProfileLoading || areCropsLoading;
+
+  if (isLoading) {
     return <DashboardSkeleton />;
   }
 
@@ -71,10 +72,6 @@ export function DashboardPage() {
                     <p className="text-muted-foreground mb-6">
                         Your farm information helps us generate accurate yield predictions, crop distribution analysis, and more.
                     </p>
-                    {/* The parent component handles navigation, so we can't directly link. 
-                        This assumes a function exists to switch views.
-                        For now, we'll just show the message.
-                    */}
                 </CardContent>
             </Card>
         </div>
@@ -159,25 +156,26 @@ export function DashboardPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Crop Name</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Health Score</TableHead>
+                <TableHead>Area Planted ({userProfile.unitSystem === 'metric' ? 'Hectares' : 'Acres'})</TableHead>
+                <TableHead>Planting Date</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {activeCrops.map((crop) => (
-                <TableRow key={crop.name}>
+              {activeCrops && activeCrops.length > 0 ? activeCrops.map((crop) => (
+                <TableRow key={crop.id}>
                   <TableCell className="font-medium flex items-center gap-2"><Wheat className="w-4 h-4 text-primary" /> {crop.name}</TableCell>
-                  <TableCell>{crop.type}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Progress value={crop.health} className="w-[100px]" />
-                      <span>{crop.health}%</span>
-                    </div>
-                  </TableCell>
+                  <TableCell>{crop.areaPlanted}</TableCell>
+                  <TableCell>{new Date(crop.plantingDate).toLocaleDateString()}</TableCell>
                   <TableCell>{crop.status}</TableCell>
                 </TableRow>
-              ))}
+              )) : (
+                <TableRow>
+                    <TableCell colSpan={4} className="text-center text-muted-foreground">
+                        No crops added yet. Go to the "My Crops" page to add your first crop.
+                    </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>

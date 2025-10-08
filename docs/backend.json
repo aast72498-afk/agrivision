@@ -110,6 +110,52 @@
         "advice",
         "imageThumbnail"
       ]
+    },
+    "Crop": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Crop",
+      "type": "object",
+      "description": "Represents a specific crop being managed by a user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Crop entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who owns this crop data."
+        },
+        "name": {
+          "type": "string",
+          "description": "The common name of the crop (e.g., Corn, Wheat)."
+        },
+        "plantingDate": {
+          "type": "string",
+          "format": "date",
+          "description": "The date the crop was planted."
+        },
+        "areaPlanted": {
+          "type": "number",
+          "description": "The area (in acres or hectares) planted with this crop."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Planted", "Growing", "Flowering", "Harvesting", "Fallow"],
+          "description": "The current growth stage of the crop."
+        },
+        "expectedYield": {
+          "type": "number",
+          "description": "The expected yield from the crop."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "plantingDate",
+        "areaPlanted",
+        "status"
+      ]
     }
   },
   "auth": {
@@ -155,8 +201,29 @@
             }
           ]
         }
+      },
+      {
+        "path": "/users/{userId}/crops/{cropId}",
+        "definition": {
+          "entityName": "Crop",
+          "schema": {
+            "$ref": "#/backend/entities/Crop"
+          },
+          "description": "Stores data about the crops a user is managing. Path-based ownership ensures only the authenticated user can access their crop data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user."
+            },
+            {
+              "name": "cropId",
+              "description": "The unique ID for the crop entry."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability for the AgriVision platform.  User profiles and scan history are stored in separate subcollections under each user's document, enabling secure and efficient data access.  The structure adheres to the principle of Authorization Independence by avoiding hierarchical `get()` calls in security rules.  This is achieved by structuring data in a way that ownership and access control can be determined directly from the document path and data within the document itself, rather than relying on parent documents. The database also facilitates simple, robust, and easily debuggable security rules. Each collection is structurally segregated to maintain a homogeneous security posture, meaning all documents within a collection share the same security requirements.\n\n**Authorization Independence:** The structure eliminates the need for `get()` calls in security rules by using path-based ownership for user profiles and scan history.  Access control is based on the `userId` in the path, ensuring that only the authenticated user can access their own data.\n\n**QAPs (Rules are not Filters):** The structure enables secure list operations by using path-based ownership.  Security rules can easily restrict list access to only the authenticated user's data.\n\n**Profile Data:**  Profile data is stored under `/users/{userId}/profiles/main`, allowing individual user profiles to be managed independently. This structure is highly secure because access control is based directly on the user ID in the path.\n\n**Scan History Data:** Scan history data is stored under `/users/{userId}/scans/{scanId}`. Each scan document contains all necessary information for display and analysis, and access is restricted to the owning user via the path structure."
+    "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability for the AgriVision platform.  User profiles, scan history, and crop data are stored in separate subcollections under each user's document, enabling secure and efficient data access.  The structure adheres to the principle of Authorization Independence by avoiding hierarchical `get()` calls in security rules.  This is achieved by structuring data in a way that ownership and access control can be determined directly from the document path and data within the document itself, rather than relying on parent documents. The database also facilitates simple, robust, and easily debuggable security rules. Each collection is structurally segregated to maintain a homogeneous security posture, meaning all documents within a collection share the same security requirements.\n\n**Authorization Independence:** The structure eliminates the need for `get()` calls in security rules by using path-based ownership for user profiles, scan history, and crops. Access control is based on the `userId` in the path, ensuring that only the authenticated user can access their own data.\n\n**QAPs (Rules are not Filters):** The structure enables secure list operations by using path-based ownership. Security rules can easily restrict list access to only the authenticated user's data.\n\n**Profile Data:**  Profile data is stored under `/users/{userId}/profiles/main`, allowing individual user profiles to be managed independently.\n\n**Scan History Data:** Scan history data is stored under `/users/{userId}/scans/{scanId}`.\n\n**Crop Data:** Crop data is stored under `/users/{userId}/crops/{cropId}`, allowing for management of multiple crops per user."
   }
 }
+    

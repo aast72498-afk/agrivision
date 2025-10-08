@@ -44,7 +44,17 @@ export type AnalyzeSandImageAndProvideAdviceOutput = {
   nutrientLevel: number;
 };
 
-export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'carbon' | 'leaderboard' | 'weather';
+export type Crop = {
+  id: string;
+  userId: string;
+  name: string;
+  plantingDate: string; // ISO String
+  areaPlanted: number;
+  status: 'Planted' | 'Growing' | 'Flowering' | 'Harvesting' | 'Fallow';
+  expectedYield?: number;
+};
+
+export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'carbon' | 'leaderboard' | 'weather' | 'crops';
 
 export interface AuthContextType {
   user: User | null;
@@ -75,4 +85,5 @@ export type AgriNewsAndWeatherOutput = {
     weather: WeatherData;
     news: NewsArticle[];
 };
+
     

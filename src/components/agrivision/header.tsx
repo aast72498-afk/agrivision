@@ -21,6 +21,7 @@ const navItems: { name: string; view: ViewType }[] = [
   { name: 'Home', view: 'home' },
   { name: 'Dashboard', view: 'dashboard' },
   { name: 'Scan Crop', view: 'scan' },
+  { name: 'My Crops', view: 'crops'},
   { name: 'Carbon Footprint', view: 'carbon' },
   { name: 'Leaderboard', view: 'leaderboard' },
   { name: 'Weather & News', view: 'weather' },
@@ -103,3 +104,5 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
     </header>
   );
 }
+
+    

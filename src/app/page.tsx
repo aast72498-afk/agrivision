@@ -12,6 +12,7 @@ import { AuthDialog } from '@/components/agrivision/auth-dialog';
 import type { ViewType } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { WeatherNewsPage } from '@/components/agrivision/weather-news-page';
+import { MyCropsPage } from '@/components/agrivision/my-crops-page';
 
 export default function Home() {
   const [activeView, setActiveView] = useState<ViewType>('home');
@@ -19,7 +20,7 @@ export default function Home() {
   const { user, loading } = useAuth();
 
   const handleNavigate = (view: ViewType) => {
-    if (view === 'profile' && !user) {
+    if ((view === 'profile' || view === 'dashboard' || view === 'crops') && !user) {
         setIsAuthDialogOpen(true);
     } else {
         setActiveView(view);
@@ -43,6 +44,8 @@ export default function Home() {
         return user ? <ProfilePage /> : <HomePage setActiveView={handleNavigate} />;
       case 'weather':
         return <WeatherNewsPage />;
+      case 'crops':
+        return user ? <MyCropsPage /> : <HomePage setActiveView={handleNavigate} />;
       case 'carbon':
       case 'leaderboard':
         return <PlaceholderPage view={activeView} />;
@@ -72,3 +75,5 @@ export default function Home() {
     </>
   );
 }
+
+    
