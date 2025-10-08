@@ -16,6 +16,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { AgriVisionLogo } from './icons';
+import { useAuth } from '@/hooks/use-auth';
+import { 
+  initiateEmailSignUp, 
+  initiateEmailSignIn 
+} from '@/firebase/non-blocking-login';
+import { Auth, getAuth } from 'firebase/auth';
 
 const authSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -34,6 +40,7 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
   const [isLoginView, setIsLoginView] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
+  const { auth } = useAuth();
 
   const { register, handleSubmit, formState: { errors }, reset } = useForm<AuthFormValues>({
     resolver: zodResolver(authSchema),
@@ -49,16 +56,36 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
 
   const onSubmit = async (data: AuthFormValues) => {
     setIsLoading(true);
-    // In a real app, you would call Firebase here.
-    // For this demo, we'll just show a toast.
-    console.log('Auth data:', data);
-    toast({
-      variant: 'destructive',
-      title: 'Authentication Disabled',
-      description: 'Sign-in is for demonstration only and is not connected to a backend.',
-    });
-    // handleOpenChange(false); // Optionally close the dialog on "success"
-    setIsLoading(false);
+    if (!auth) {
+      toast({
+        variant: 'destructive',
+        title: 'Authentication Error',
+        description: 'Firebase Auth is not initialized.',
+      });
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      if (isLoginView) {
+        initiateEmailSignIn(auth, data.email, data.password);
+      } else {
+        initiateEmailSignUp(auth, data.email, data.password);
+      }
+      // The onAuthStateChanged listener in providers.tsx will handle the success case.
+      // We can optimistically call onLoginSuccess here.
+      if (onLoginSuccess) {
+        onLoginSuccess();
+      }
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Authentication Failed",
+        description: error.message || "An unexpected error occurred.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -69,8 +96,6 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
           <DialogTitle className="text-2xl font-bold">{isLoginView ? 'Welcome Back' : 'Create an Account'}</DialogTitle>
           <DialogDescription>
             Enter your credentials to {isLoginView ? 'log in to' : 'create'} your account.
-            <br/>
-            (This is for demo purposes only)
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 py-4">

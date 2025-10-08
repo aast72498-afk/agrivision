@@ -1,25 +1,22 @@
 import type { User, Auth } from 'firebase/auth';
 
 export type UserProfile = {
+  id: string;
+  userId: string;
   fullName: string;
   farmName: string;
   location: string;
   phone: string;
   farmSize: number;
-  email: string;
-};
-
-export type UserPreferences = {
   unitSystem: 'metric' | 'imperial';
-  notifications: {
-    sms: boolean;
-    email: boolean;
-    push: boolean;
-  };
+  smsNotificationsEnabled: boolean;
+  emailNotificationsEnabled: boolean;
+  pushNotificationsEnabled: boolean;
 };
 
 export type ScanResult = {
   id: string;
+  userId: string;
   timestamp: string; // ISO string
   cropName: string;
   diagnosis: string;

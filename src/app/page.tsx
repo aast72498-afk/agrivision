@@ -10,27 +10,27 @@ import { PlaceholderPage } from '@/components/agrivision/placeholder-page';
 import { Footer } from '@/components/agrivision/footer';
 import { AuthDialog } from '@/components/agrivision/auth-dialog';
 import type { ViewType } from '@/types';
+import { useAuth } from '@/hooks/use-auth';
 
 export default function Home() {
   const [activeView, setActiveView] = useState<ViewType>('home');
   const [isAuthDialogOpen, setIsAuthDialogOpen] = useState(false);
+  const { user, loading } = useAuth();
 
   const handleNavigate = (view: ViewType) => {
-    if (view === 'profile') {
-        // Since auth is disabled, we open the dialog instead of showing a profile page.
-        // In a real app, you'd check if the user is logged in.
+    if (view === 'profile' && !user) {
         setIsAuthDialogOpen(true);
     } else {
         setActiveView(view);
     }
   };
+  
+  const handleLoginSuccess = () => {
+    setIsAuthDialogOpen(false);
+    setActiveView('dashboard');
+  }
 
   const renderActiveView = () => {
-    // Show profile page only if a user were logged in. 
-    // For now, navigating to 'profile' opens the auth dialog.
-    // If you want to see the layout, you can temporarily change this.
-    const isUserLoggedIn = false; 
-
     switch (activeView) {
       case 'home':
         return <HomePage setActiveView={handleNavigate} />;
@@ -39,7 +39,7 @@ export default function Home() {
       case 'scan':
         return <ScanCropPage />;
       case 'profile':
-        return isUserLoggedIn ? <ProfilePage /> : <HomePage setActiveView={handleNavigate} />;
+        return user ? <ProfilePage /> : <HomePage setActiveView={handleNavigate} />;
       case 'carbon':
       case 'leaderboard':
       case 'weather':
@@ -49,16 +49,24 @@ export default function Home() {
     }
   }
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-background">
+        <p>Loading...</p>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="flex flex-col min-h-screen bg-background">
-        <Header activeView={activeView} setActiveView={handleNavigate} />
+        <Header activeView={activeView} setActiveView={handleNavigate} onSignInClick={() => setIsAuthDialogOpen(true)} />
         <main className="flex-grow">
           {renderActiveView()}
         </main>
         <Footer />
       </div>
-      <AuthDialog open={isAuthDialogOpen} onOpenChange={setIsAuthDialogOpen} />
+      <AuthDialog open={isAuthDialogOpen} onOpenChange={setIsAuthDialogOpen} onLoginSuccess={handleLoginSuccess} />
     </>
   );
 }

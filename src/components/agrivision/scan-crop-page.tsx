@@ -13,6 +13,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Upload, List, Sparkles, AlertTriangle, Leaf } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import type { AnalyzeCropImageAndProvideAdviceOutput, ScanResult } from '@/types';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+
 
 // Utility to resize image
 const resizeImage = (file: File, maxSize: number): Promise<string> => {
@@ -54,10 +57,18 @@ export function ScanCropPage() {
   const [preview, setPreview] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<AnalyzeCropImageAndProvideAdviceOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [scanHistory, setScanHistory] = useState<ScanResult[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const { user } = useAuth();
+  const firestore = useFirestore();
+
+  const scanHistoryRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return collection(firestore, `users/${user.uid}/scans`);
+  }, [user, firestore]);
+
+  const { data: scanHistory, isLoading: isHistoryLoading } = useCollection<ScanResult>(scanHistoryRef);
+
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -83,7 +94,7 @@ export function ScanCropPage() {
       setAnalysisResult(result);
       toast({ title: 'Analysis Complete', description: 'AI diagnosis and advice are ready.' });
 
-      if(user) { // This will be false, but keeping the code for future re-integration
+      if(user) {
         const file = fileInputRef.current?.files?.[0];
         if (!file) return;
         const thumbnail = await resizeImage(file, 200);
@@ -181,10 +192,16 @@ export function ScanCropPage() {
     <Card>
       <CardHeader>
         <CardTitle>Scan History</CardTitle>
-        <CardDescription>A log of all your previous crop scans. (Authentication is disabled)</CardDescription>
+        <CardDescription>A log of all your previous crop scans.</CardDescription>
       </CardHeader>
       <CardContent>
-        {scanHistory.length > 0 ? (
+        {isHistoryLoading ? (
+            <p>Loading scan history...</p>
+        ) : !user ? (
+          <div className="text-center text-muted-foreground py-12">
+            <p>Please sign in to view your scan history.</p>
+          </div>
+        ) : scanHistory && scanHistory.length > 0 ? (
           <ul className="space-y-4">
             {scanHistory.map(scan => (
               <li key={scan.id} className="flex items-center gap-4 p-3 border rounded-lg hover:bg-muted/50">
@@ -202,7 +219,7 @@ export function ScanCropPage() {
         ) : (
           <div className="text-center text-muted-foreground py-12">
             <p>No scans found.</p>
-            <p>Your saved scan history will appear here once authentication is enabled.</p>
+            <p>Your saved scan history will appear here.</p>
           </div>
         )}
       </CardContent>

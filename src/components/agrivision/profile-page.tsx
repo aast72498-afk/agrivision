@@ -13,7 +13,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Info } from 'lucide-react';
-import type { UserProfile, UserPreferences } from '@/types';
+import { useAuth } from '@/hooks/use-auth';
+import { useDoc } from '@/firebase/firestore/use-doc';
+import { doc } from 'firebase/firestore';
+import { useFirestore, useMemoFirebase } from '@/firebase';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import type { UserProfile as UserProfileType } from '@/types';
 
 const profileSchema = z.object({
   fullName: z.string().min(1, 'Full name is required'),
@@ -21,40 +26,68 @@ const profileSchema = z.object({
   location: z.string().min(1, 'Location is required'),
   phone: z.string().min(1, 'Phone number is required'),
   farmSize: z.coerce.number().positive('Farm size must be a positive number'),
-  email: z.string().email(),
   unitSystem: z.enum(['metric', 'imperial']),
-  notifications: z.object({
-    sms: z.boolean(),
-    email: z.boolean(),
-    push: z.boolean(),
-  }),
+  smsNotificationsEnabled: z.boolean(),
+  emailNotificationsEnabled: z.boolean(),
+  pushNotificationsEnabled: z.boolean(),
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
 export function ProfilePage() {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const firestore = useFirestore();
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return doc(firestore, 'users', user.uid, 'profiles', 'main');
+  }, [user, firestore]);
+
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfileType>(userProfileRef);
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
-      fullName: 'Demo User',
-      farmName: 'Demo Farm',
-      location: 'California, USA',
-      phone: '123-456-7890',
-      farmSize: 100,
-      email: 'demo@example.com',
+      fullName: '',
+      farmName: '',
+      location: '',
+      phone: '',
+      farmSize: 0,
       unitSystem: 'metric',
-      notifications: { sms: false, email: true, push: true },
+      smsNotificationsEnabled: false,
+      emailNotificationsEnabled: true,
+      pushNotificationsEnabled: true,
     },
   });
 
   const { register, handleSubmit, reset, control, formState: { isDirty, isSubmitting } } = form;
 
+  useEffect(() => {
+    if (userProfile) {
+      reset({
+        ...userProfile,
+        fullName: userProfile.fullName ?? user?.displayName ?? '',
+      });
+    }
+  }, [userProfile, user, reset]);
+
   const onSubmit = async (data: ProfileFormValues) => {
-    toast({ title: 'Success', description: 'Your profile has been updated (demo only).' });
+    if (!userProfileRef) return;
+    
+    setDocumentNonBlocking(userProfileRef, {
+        ...data,
+        userId: user?.uid,
+        id: userProfile?.id ?? user?.uid, // Keep existing ID or use user ID
+    }, { merge: true });
+
+    toast({ title: 'Success', description: 'Your profile has been updated.' });
     reset(data); // Resets the dirty state
   };
+
+  if (isProfileLoading) {
+    return <div className="container mx-auto px-4 py-8">Loading profile...</div>;
+  }
 
   return (
     <TooltipProvider>
@@ -63,7 +96,7 @@ export function ProfilePage() {
           <Card>
             <CardHeader>
               <CardTitle>Personal Information</CardTitle>
-              <CardDescription>Update your personal details here. (Authentication is disabled)</CardDescription>
+              <CardDescription>Update your personal details here.</CardDescription>
             </CardHeader>
             <CardContent className="grid md:grid-cols-2 gap-6">
               <div className="space-y-2">
@@ -76,7 +109,7 @@ export function ProfilePage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" {...register('email')} disabled />
+                <Input id="email" type="email" value={user?.email ?? ''} disabled />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="phone">Phone</Label>
@@ -129,19 +162,19 @@ export function ProfilePage() {
                   <Label>Notification Settings</Label>
                   <div className="flex items-center justify-between p-3 rounded-md border">
                     <Label htmlFor="sms-notifications">SMS Notifications</Label>
-                    <Controller control={control} name="notifications.sms" render={({ field }) => (
+                    <Controller control={control} name="smsNotificationsEnabled" render={({ field }) => (
                         <Switch id="sms-notifications" checked={field.value} onCheckedChange={field.onChange} />
                     )} />
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-md border">
                     <Label htmlFor="email-notifications">Email Notifications</Label>
-                     <Controller control={control} name="notifications.email" render={({ field }) => (
+                     <Controller control={control} name="emailNotificationsEnabled" render={({ field }) => (
                         <Switch id="email-notifications" checked={field.value} onCheckedChange={field.onChange} />
                     )} />
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-md border">
                     <Label htmlFor="push-notifications">Push Notifications</Label>
-                     <Controller control={control} name="notifications.push" render={({ field }) => (
+                     <Controller control={control} name="pushNotificationsEnabled" render={({ field }) => (
                         <Switch id="push-notifications" checked={field.value} onCheckedChange={field.onChange} />
                     )} />
                   </div>
