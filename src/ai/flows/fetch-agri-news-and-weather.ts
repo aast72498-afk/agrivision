@@ -55,7 +55,7 @@ One article should be about climate change's impact on agriculture in the region
 Two articles should be about current, plausible (but fictional) crop disease alerts for crops commonly grown in that state.
 For example, if the state is Maharashtra, you might mention diseases affecting sugarcane or cotton.
 
-For each article, provide a relevant placeholder image URL from picsum.photos (e.g., https://picsum.photos/seed/some-seed/400/200) and a brief image description.
+For each article, provide a relevant placeholder image URL from picsum.photos. The seed for the image should be a keyword from the article's content (e.g., for an article about sugarcane, the URL could be https://picsum.photos/seed/sugarcane/400/200). Also provide a brief, accurate description of what the image should depict.
 
 Ensure the output strictly follows the JSON schema.
 
