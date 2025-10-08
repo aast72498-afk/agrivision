@@ -13,6 +13,8 @@ import type { ViewType } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { WeatherNewsPage } from '@/components/agrivision/weather-news-page';
 import { MyCropsPage } from '@/components/agrivision/my-crops-page';
+import { I18nextProvider } from 'react-i18next';
+import i18n from '@/lib/i18n';
 
 export default function Home() {
   const [activeView, setActiveView] = useState<ViewType>('home');
@@ -63,7 +65,7 @@ export default function Home() {
   }
 
   return (
-    <>
+    <I18nextProvider i18n={i18n}>
       <div className="flex flex-col min-h-screen bg-background">
         <Header activeView={activeView} setActiveView={handleNavigate} onSignInClick={() => setIsAuthDialogOpen(true)} />
         <main className="flex-grow">
@@ -72,8 +74,6 @@ export default function Home() {
         <Footer />
       </div>
       <AuthDialog open={isAuthDialogOpen} onOpenChange={setIsAuthDialogOpen} onLoginSuccess={handleLoginSuccess} />
-    </>
+    </I18nextProvider>
   );
 }
-
-    

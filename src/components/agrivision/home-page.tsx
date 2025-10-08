@@ -1,6 +1,7 @@
 "use client";
 
 import Image from 'next/image';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Users, BarChart2, ShieldCheck, Leaf, Cpu, Droplets, Sun } from 'lucide-react';
@@ -14,24 +15,26 @@ interface HomePageProps {
 const heroImage = PlaceHolderImages.find(p => p.id === "homeHero");
 
 const metrics = [
-  { value: "10K+", label: "Farmers Empowered", icon: Users },
-  { value: "98%", label: "Productivity Increase", icon: BarChart2 },
-  { value: "5M+", label: "Acres Scanned", icon: ShieldCheck },
+  { value: "10K+", label: "home.metrics.farmers", icon: Users },
+  { value: "98%", label: "home.metrics.productivity", icon: BarChart2 },
+  { value: "5M+", label: "home.metrics.acres", icon: ShieldCheck },
 ];
 
 const objectives = [
-  { icon: Leaf, title: "Enhance Crop Health", description: "Utilize AI to detect diseases and nutrient deficiencies early." },
-  { icon: Cpu, title: "Optimize Yields", description: "Provide data-driven insights for better resource management." },
-  { icon: ShieldCheck, title: "Promote Sustainability", description: "Help farmers reduce waste and environmental impact." },
+  { icon: Leaf, title: "home.objectives.enhance.title", description: "home.objectives.enhance.description" },
+  { icon: Cpu, title: "home.objectives.optimize.title", description: "home.objectives.optimize.description" },
+  { icon: ShieldCheck, title: "home.objectives.sustainability.title", description: "home.objectives.sustainability.description" },
 ];
 
 const solutions = [
-    { icon: Cpu, title: "AI-Powered Diagnostics", description: "Instant crop analysis from a single image." },
-    { icon: Droplets, title: "Smart Irrigation", description: "Optimize water usage based on real-time data." },
-    { icon: Sun, title: "Yield Forecasting", description: "Predict future harvests with high accuracy." },
+    { icon: Cpu, title: "home.solutions.diagnostics.title", description: "home.solutions.diagnostics.description" },
+    { icon: Droplets, title: "home.solutions.irrigation.title", description: "home.solutions.irrigation.description" },
+    { icon: Sun, title: "home.solutions.forecasting.title", description: "home.solutions.forecasting.description" },
 ];
 
 export function HomePage({ setActiveView }: HomePageProps) {
+  const { t } = useTranslation();
+
   return (
     <div className="w-full">
       {/* Hero Section */}
@@ -49,17 +52,17 @@ export function HomePage({ setActiveView }: HomePageProps) {
         <div className="absolute inset-0 bg-black/50" />
         <div className="relative z-10 p-4">
           <h1 className="text-4xl md:text-6xl font-bold tracking-tight">
-            Smarter Farming, Greener Future
+            {t('home.hero.title')}
           </h1>
           <p className="mt-4 max-w-2xl mx-auto text-lg md:text-xl text-neutral-200">
-            AgriVision provides cutting-edge AI tools to help you maximize yield, improve crop health, and build a sustainable farm.
+            {t('home.hero.subtitle')}
           </p>
           <div className="mt-8 flex justify-center gap-4">
             <Button size="lg" onClick={() => setActiveView('dashboard')}>
-              Go to Dashboard
+              {t('home.hero.ctaDashboard')}
             </Button>
             <Button size="lg" variant="secondary" onClick={() => setActiveView('scan')}>
-              Scan a Crop
+              {t('home.hero.ctaScan')}
             </Button>
           </div>
         </div>
@@ -73,7 +76,7 @@ export function HomePage({ setActiveView }: HomePageProps) {
                     <CardContent className="p-6 flex flex-col items-center text-center">
                         <metric.icon className="h-10 w-10 text-primary mb-3" />
                         <span className="text-3xl font-bold">{metric.value}</span>
-                        <p className="text-muted-foreground mt-1">{metric.label}</p>
+                        <p className="text-muted-foreground mt-1">{t(metric.label)}</p>
                     </CardContent>
                 </Card>
             ))}
@@ -83,8 +86,8 @@ export function HomePage({ setActiveView }: HomePageProps) {
       {/* Core Objectives Section */}
       <section className="py-16 md:py-24 bg-background">
         <div className="container mx-auto px-4 text-center">
-          <h2 className="text-3xl font-bold">Our Core Objectives</h2>
-          <p className="mt-2 max-w-2xl mx-auto text-muted-foreground">We are committed to revolutionizing agriculture through technology.</p>
+          <h2 className="text-3xl font-bold">{t('home.objectives.title')}</h2>
+          <p className="mt-2 max-w-2xl mx-auto text-muted-foreground">{t('home.objectives.subtitle')}</p>
           <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8 text-left">
             {objectives.map((obj) => (
                 <div key={obj.title} className="flex gap-4 items-start">
@@ -94,8 +97,8 @@ export function HomePage({ setActiveView }: HomePageProps) {
                         </div>
                     </div>
                     <div>
-                        <h3 className="text-lg font-semibold">{obj.title}</h3>
-                        <p className="mt-1 text-muted-foreground">{obj.description}</p>
+                        <h3 className="text-lg font-semibold">{t(obj.title)}</h3>
+                        <p className="mt-1 text-muted-foreground">{t(obj.description)}</p>
                     </div>
                 </div>
             ))}
@@ -108,15 +111,15 @@ export function HomePage({ setActiveView }: HomePageProps) {
         <div className="container mx-auto px-4">
             <div className="grid md:grid-cols-2 gap-12 items-center">
                 <div className="order-2 md:order-1">
-                    <h2 className="text-3xl font-bold">An Integrated Solution</h2>
-                    <p className="mt-4 text-muted-foreground">AgriVision combines multiple powerful tools into a single, easy-to-use platform, giving you a complete overview of your farming operations.</p>
+                    <h2 className="text-3xl font-bold">{t('home.solutions.title')}</h2>
+                    <p className="mt-4 text-muted-foreground">{t('home.solutions.subtitle')}</p>
                     <ul className="mt-8 space-y-6">
                         {solutions.map((sol) => (
                              <li key={sol.title} className="flex items-start">
                                 <sol.icon className="h-6 w-6 text-primary mr-4 mt-1 flex-shrink-0" />
                                 <div>
-                                    <h4 className="font-semibold">{sol.title}</h4>
-                                    <p className="text-muted-foreground text-sm">{sol.description}</p>
+                                    <h4 className="font-semibold">{t(sol.title)}</h4>
+                                    <p className="text-muted-foreground text-sm">{t(sol.description)}</p>
                                 </div>
                             </li>
                         ))}

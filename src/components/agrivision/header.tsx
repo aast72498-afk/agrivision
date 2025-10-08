@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { AgriVisionLogo } from './icons';
 import { cn } from '@/lib/utils';
@@ -18,18 +19,23 @@ interface HeaderProps {
   onSignInClick: () => void;
 }
 
-const navItems: { name: string; view: ViewType }[] = [
-  { name: 'Home', view: 'home' },
-  { name: 'Dashboard', view: 'dashboard' },
-  { name: 'Scan Crop & Sand (Analyze Risk)', view: 'scan' },
-  { name: 'My Crops', view: 'crops'},
-  { name: 'Carbon Footprint', view: 'carbon' },
-  { name: 'Leaderboard', view: 'leaderboard' },
-  { name: 'Weather & News', view: 'weather' },
-];
-
 export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps) {
   const { user, auth } = useAuth();
+  const { t, i18n } = useTranslation();
+
+  const changeLanguage = (lng: string) => {
+    i18n.changeLanguage(lng);
+  };
+  
+  const navItems: { name: string; view: ViewType }[] = [
+    { name: t('nav.home'), view: 'home' },
+    { name: t('nav.dashboard'), view: 'dashboard' },
+    { name: t('nav.scan'), view: 'scan' },
+    { name: t('nav.myCrops'), view: 'crops'},
+    { name: t('nav.carbon'), view: 'carbon' },
+    { name: t('nav.leaderboard'), view: 'leaderboard' },
+    { name: t('nav.weather'), view: 'weather' },
+  ];
 
   const handleSignOut = () => {
     if (auth) {
@@ -73,9 +79,9 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem>English</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => changeLanguage('en')}>English</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => changeLanguage('mr')}>मराठी</DropdownMenuItem>
                 <DropdownMenuItem>हिन्दी</DropdownMenuItem>
-                <DropdownMenuItem>मराठी</DropdownMenuItem>
                 <DropdownMenuItem>தமிழ்</DropdownMenuItem>
                 <DropdownMenuItem>ગુજરાતી</DropdownMenuItem>
                 <DropdownMenuItem>മലയാളം</DropdownMenuItem>
@@ -103,18 +109,18 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => setActiveView('profile')}>
                     <UserIcon className="mr-2 h-4 w-4" />
-                    <span>Profile</span>
+                    <span>{t('profile.title')}</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleSignOut}>
                     <LogOut className="mr-2 h-4 w-4" />
-                    <span>Log out</span>
+                    <span>{t('auth.logout')}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
               <Button onClick={onSignInClick}>
-                  Sign In
+                  {t('auth.signIn')}
               </Button>
             )}
         </div>
