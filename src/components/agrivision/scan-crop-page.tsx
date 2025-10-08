@@ -77,6 +77,15 @@ export function ScanCropPage() {
 
   const { data: scanHistory, isLoading: isHistoryLoading } = useCollection<ScanResult>(scanHistoryRef);
 
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraOpen(false);
+  };
+  
   useEffect(() => {
     // Clean up camera stream when component unmounts
     return () => {
@@ -86,12 +95,16 @@ export function ScanCropPage() {
 
   const startCamera = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      setHasCameraPermission(true);
-      setIsCameraOpen(true);
-      setPreview(null);
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        setHasCameraPermission(true);
+        setIsCameraOpen(true);
+        setPreview(null);
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } else {
+        throw new Error('Camera not supported');
       }
     } catch (err) {
       console.error("Error accessing camera: ", err);
@@ -105,15 +118,6 @@ export function ScanCropPage() {
     }
   };
 
-  const stopCamera = () => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-      videoRef.current.srcObject = null;
-    }
-    setIsCameraOpen(false);
-  };
-  
   const handleTabChange = (value: string) => {
       setActiveTab(value as 'crop' | 'sand');
       setPreview(null);
@@ -306,7 +310,7 @@ export function ScanCropPage() {
             </div>
           )}
 
-          {!hasCameraPermission && (
+          {!hasCameraPermission && isCameraOpen && (
              <Alert variant="destructive" className="m-4">
                 <AlertTitle>Camera Access Denied</AlertTitle>
                 <AlertDescription>
@@ -392,7 +396,7 @@ export function ScanCropPage() {
                   <p className="text-sm text-muted-foreground">{scan.diagnosis}</p>
                 </div>
                 <div className="text-sm text-muted-foreground text-right">
-                  {formatDistanceToNow(new Date(scan.timestamp), { addSuffix: true })}
+                  {scan.timestamp ? formatDistanceToNow(new Date(scan.timestamp), { addSuffix: true }) : ''}
                 </div>
               </li>
             ))}
@@ -419,3 +423,5 @@ export function ScanCropPage() {
     </div>
   );
 }
+
+    
