@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef } from 'react';
 import Image from 'next/image';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -11,14 +11,12 @@ import { analyzeSandImageAndProvideAdvice } from '@/ai/flows/analyze-sand-image-
 import { storeAIScanResults } from '@/ai/flows/store-ai-scan-results';
 import { useAuth } from '@/hooks/use-auth';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Upload, List, Sparkles, AlertTriangle, Leaf, Camera, Info, VideoOff } from 'lucide-react';
+import { Upload, List, Sparkles, AlertTriangle, Leaf, Info, Image as ImageIcon } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import type { AnalyzeCropImageAndProvideAdviceOutput, AnalyzeSandImageAndProvideAdviceOutput, ScanResult } from '@/types';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { cn } from '@/lib/utils';
 
 
 // Utility to resize image from a data URI
@@ -60,9 +58,6 @@ export function ScanCropPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'crop' | 'sand'>('crop');
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
-  const [isCameraOpen, setIsCameraOpen] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
   const firestore = useFirestore();
@@ -73,68 +68,17 @@ export function ScanCropPage() {
   }, [user, firestore]);
 
   const { data: scanHistory, isLoading: isHistoryLoading } = useCollection<ScanResult>(scanHistoryRef);
-
-  const stopCamera = useCallback(() => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-      videoRef.current.srcObject = null;
-    }
-    setIsCameraOpen(false);
-  }, []);
-
-  const startCamera = useCallback(async () => {
-    stopCamera(); // Ensure any existing stream is stopped
-    setPreview(null);
-    setCropAnalysisResult(null);
-    setSandAnalysisResult(null);
-
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        setHasCameraPermission(true);
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-        setIsCameraOpen(true);
-      } catch (error) {
-        console.error('Error accessing camera:', error);
-        setHasCameraPermission(false);
-        toast({
-          variant: 'destructive',
-          title: 'Camera Access Denied',
-          description: 'Please enable camera permissions in your browser settings.',
-        });
-      }
-    } else {
-        setHasCameraPermission(false);
-        toast({
-            variant: 'destructive',
-            title: 'Camera Not Supported',
-            description: 'Your browser does not support camera access.',
-        });
-    }
-  }, [toast, stopCamera]);
-
-  useEffect(() => {
-    // Cleanup camera on component unmount
-    return () => {
-      stopCamera();
-    };
-  }, [stopCamera]);
   
   const handleTabChange = (value: string) => {
       setActiveTab(value as 'crop' | 'sand');
       setPreview(null);
       setCropAnalysisResult(null);
       setSandAnalysisResult(null);
-      stopCamera();
   }
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      stopCamera();
       setPreview(null);
       setCropAnalysisResult(null);
       setSandAnalysisResult(null);
@@ -146,23 +90,6 @@ export function ScanCropPage() {
     }
   };
   
-  const handleCapture = () => {
-    if (isCameraOpen && videoRef.current && videoRef.current.readyState >= 3) { // Check if video has enough data
-        const canvas = document.createElement('canvas');
-        canvas.width = videoRef.current.videoWidth;
-        canvas.height = videoRef.current.videoHeight;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-            ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-            const dataUri = canvas.toDataURL('image/jpeg');
-            setPreview(dataUri);
-            stopCamera();
-        }
-    } else {
-        toast({ variant: 'destructive', title: 'Capture Failed', description: 'Camera not ready. Please try again.' });
-    }
-  };
-
   const handleAnalyze = async () => {
     if (!preview) {
       toast({ variant: 'destructive', title: 'No image selected', description: 'Please select an image to analyze.' });
@@ -269,54 +196,25 @@ export function ScanCropPage() {
     <div className="grid md:grid-cols-2 gap-8 mt-4">
     <Card>
       <CardHeader>
-        <CardTitle>1. Capture Image</CardTitle>
-        <CardDescription>Upload a photo or use your camera to scan.</CardDescription>
+        <CardTitle>1. Upload Image</CardTitle>
+        <CardDescription>Upload a photo of your crop or soil.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col items-center justify-center gap-4">
         <div className="w-full h-64 rounded-lg border-2 border-dashed flex items-center justify-center bg-muted/50 overflow-hidden relative">
-          <video ref={videoRef} className={cn("absolute inset-0 w-full h-full object-cover", !isCameraOpen && "hidden")} autoPlay muted playsInline />
-          
-          {preview && !isCameraOpen && (
+          {preview ? (
             <Image src={preview} alt="Preview" width={256} height={256} className="max-h-full w-auto object-contain rounded-md" />
-          )}
-
-          {!preview && !isCameraOpen && (
+          ) : (
              <div className="text-center text-muted-foreground p-4">
-              <Camera className="mx-auto h-12 w-12" />
-              <p>Enable camera or upload an image.</p>
+              <ImageIcon className="mx-auto h-12 w-12" />
+              <p>Upload an image to see a preview.</p>
             </div>
           )}
         </div>
 
-        {hasCameraPermission === false && (
-          <Alert variant="destructive">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Camera Access Denied</AlertTitle>
-            <AlertDescription>
-              Please enable camera permissions in your browser settings to use the camera feature.
-            </AlertDescription>
-          </Alert>
-        )}
         <Input type="file" accept="image/*" ref={fileInputRef} onChange={handleFileChange} className="hidden" id="file-upload" />
-        <div className="flex gap-4">
-            <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
-                <Upload className="mr-2 h-4 w-4" /> Select Image
-            </Button>
-            {!isCameraOpen ? (
-                <Button onClick={startCamera}>
-                    <Camera className="mr-2 h-4 w-4" /> Use Camera
-                </Button>
-            ) : (
-                <>
-                  <Button onClick={handleCapture} disabled={!isCameraOpen}>
-                    <Camera className="mr-2 h-4 w-4" /> Capture
-                  </Button>
-                  <Button onClick={stopCamera} variant="destructive">
-                      <VideoOff className="mr-2 h-4 w-4" /> Close Camera
-                  </Button>
-                </>
-            )}
-        </div>
+        <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+            <Upload className="mr-2 h-4 w-4" /> Select Image
+        </Button>
       </CardContent>
       <CardFooter>
         <Button onClick={handleAnalyze} disabled={isLoading || !preview} className="w-full">
@@ -400,5 +298,3 @@ export function ScanCropPage() {
     </div>
   );
 }
-
-    
