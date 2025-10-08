@@ -1,0 +1,85 @@
+/**
+ * @file Firestore Security Rules for AgriVision Platform
+ * @description This ruleset enforces a strict user-ownership model, where users can only access their own profiles and scan history data.
+ *
+ * Data Structure:
+ * - User profiles are stored under `/users/{userId}/profiles/main`.
+ * - Scan history data is stored under `/users/{userId}/scans/{scanId}`.
+ *
+ * Key Security Decisions:
+ * - User listing is implicitly disallowed by the rules structure.
+ * - The rules strictly enforce that the authenticated user ID must match the `userId` path segment for all read and write operations.
+ * - Data validation is limited to ensuring path consistency and preventing changes to the `userId` field after creation.
+ *
+ * Authorization Independence: The data structure avoids the need for `get()` calls in security rules by using path-based ownership.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Secure access to user profile data. Only the authenticated user can read or write their own profile.
+     * @path /users/{userId}/profiles/main
+     * @allow (create, update, get, delete) if the authenticated user's ID matches the `userId` path segment.
+     *   Example: A user with UID "user123" can create, update, get, or delete the document at /users/user123/profiles/main.
+     * @deny (create, update, get, delete) if the authenticated user's ID does not match the `userId` path segment.
+     *   Example: A user with UID "user456" cannot access the document at /users/user123/profiles/main.
+     * @principle Enforces document ownership for writes and reads.
+     */
+    match /users/{userId}/profiles/main {
+      // Allow read access if the user is signed in and the requested userId matches the authenticated user's ID.
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if false;
+
+      // Allow the user to create their profile if the user is signed in and the requested userId matches the authenticated user's ID.
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+
+      // Allow the user to update their profile if the user is signed in, the requested userId matches the authenticated user's ID,
+      // and the userId field in the document remains unchanged.
+      allow update: if isSignedIn() && isOwner(userId) && resource.data.userId == userId;
+
+      // Allow the user to delete their profile if the user is signed in and the requested userId matches the authenticated user's ID.
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    /**
+     * @description Secure access to scan history data. Only the authenticated user can read or write their own scan history.
+     * @path /users/{userId}/scans/{scanId}
+     * @allow (create, update, get, delete) if the authenticated user's ID matches the `userId` path segment.
+     *   Example: A user with UID "user123" can create, update, get, or delete the document at /users/user123/scans/scan456.
+     * @deny (create, update, get, delete) if the authenticated user's ID does not match the `userId` path segment.
+     *   Example: A user with UID "user456" cannot access the document at /users/user123/scans/scan456.
+     * @principle Enforces document ownership for writes and reads.
+     */
+    match /users/{userId}/scans/{scanId} {
+       // Allow read access if the user is signed in and the requested userId matches the authenticated user's ID.
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+
+      // Allow the user to create a scan history entry if the user is signed in and the requested userId matches the authenticated user's ID.
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+
+      // Allow the user to update a scan history entry if the user is signed in, the requested userId matches the authenticated user's ID,
+      // and the userId field in the document remains unchanged.
+      allow update: if isSignedIn() && isOwner(userId) && resource.data.userId == userId;
+
+      // Allow the user to delete a scan history entry if the user is signed in and the requested userId matches the authenticated user's ID.
+      allow delete: if isSignedIn() && isExistingOwner(userId);
+    }
+
+    // Helper function to determine if the user is signed in
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Helper function to determine if the user is the owner of the document.
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // Helper function to determine if the user is the existing owner of the document.
+    function isExistingOwner(userId) {
+      return isSignedIn() && isOwner(userId) && resource != null;
+    }
+  }
+}

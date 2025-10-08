@@ -1,0 +1,162 @@
+{
+  "entities": {
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user's profile information within the AgriVision platform.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserProfile entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The user's ID from the authentication system."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "The user's full name."
+        },
+        "farmName": {
+          "type": "string",
+          "description": "The name of the user's farm."
+        },
+        "location": {
+          "type": "string",
+          "description": "The location of the user's farm."
+        },
+        "phone": {
+          "type": "string",
+          "description": "The user's phone number."
+        },
+        "farmSize": {
+          "type": "number",
+          "description": "The size of the user's farm in acres or hectares."
+        },
+        "unitSystem": {
+          "type": "string",
+          "description": "The unit system preferred by the user (Metric or Imperial)."
+        },
+        "smsNotificationsEnabled": {
+          "type": "boolean",
+          "description": "Indicates whether SMS notifications are enabled for the user."
+        },
+        "emailNotificationsEnabled": {
+          "type": "boolean",
+          "description": "Indicates whether email notifications are enabled for the user."
+        },
+        "pushNotificationsEnabled": {
+          "type": "boolean",
+          "description": "Indicates whether push notifications are enabled for the user."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "fullName",
+        "farmName",
+        "location",
+        "phone",
+        "farmSize",
+        "unitSystem",
+        "smsNotificationsEnabled",
+        "emailNotificationsEnabled",
+        "pushNotificationsEnabled"
+      ]
+    },
+    "ScanHistory": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ScanHistory",
+      "type": "object",
+      "description": "Represents a record of a crop scan performed by the user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ScanHistory entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N ScanHistory)"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp of when the scan was performed.",
+          "format": "date-time"
+        },
+        "cropName": {
+          "type": "string",
+          "description": "The name of the crop that was scanned."
+        },
+        "diagnosis": {
+          "type": "string",
+          "description": "The diagnosis of the scanned crop provided by the Gemini AI model."
+        },
+        "advice": {
+          "type": "string",
+          "description": "The actionable treatment plan provided by the Gemini AI model."
+        },
+        "imageThumbnail": {
+          "type": "string",
+          "description": "A Base64 string or placeholder for the image thumbnail of the scanned crop."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "timestamp",
+        "cropName",
+        "diagnosis",
+        "advice",
+        "imageThumbnail"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}/profiles/main",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profile data. Path-based ownership ensures only the authenticated user can access their profile.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/scans/{scanId}",
+        "definition": {
+          "entityName": "ScanHistory",
+          "schema": {
+            "$ref": "#/backend/entities/ScanHistory"
+          },
+          "description": "Stores scan history data for each user. Path-based ownership ensures only the authenticated user can access their scan history.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user."
+            },
+            {
+              "name": "scanId",
+              "description": "The unique ID of the scan."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability for the AgriVision platform.  User profiles and scan history are stored in separate subcollections under each user's document, enabling secure and efficient data access.  The structure adheres to the principle of Authorization Independence by avoiding hierarchical `get()` calls in security rules.  This is achieved by structuring data in a way that ownership and access control can be determined directly from the document path and data within the document itself, rather than relying on parent documents. The database also facilitates simple, robust, and easily debuggable security rules. Each collection is structurally segregated to maintain a homogeneous security posture, meaning all documents within a collection share the same security requirements.\n\n**Authorization Independence:** The structure eliminates the need for `get()` calls in security rules by using path-based ownership for user profiles and scan history.  Access control is based on the `userId` in the path, ensuring that only the authenticated user can access their own data.\n\n**QAPs (Rules are not Filters):** The structure enables secure list operations by using path-based ownership.  Security rules can easily restrict list access to only the authenticated user's data.\n\n**Profile Data:**  Profile data is stored under `/users/{userId}/profiles/main`, allowing individual user profiles to be managed independently. This structure is highly secure because access control is based directly on the user ID in the path.\n\n**Scan History Data:** Scan history data is stored under `/users/{userId}/scans/{scanId}`. Each scan document contains all necessary information for display and analysis, and access is restricted to the owning user via the path structure."
+  }
+}
