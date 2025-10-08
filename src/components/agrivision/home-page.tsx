@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Users, BarChart2, ShieldCheck, Leaf, Cpu, Droplets, Sun } from 'lucide-react';
+import { Users, BarChart2, ShieldCheck, Leaf, Cpu, Droplets, Sun, Scan, FlaskConical, Briefcase, Footprints, Newspaper, Thermometer } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import type { ViewType } from '@/types';
 
@@ -30,6 +30,15 @@ const solutions = [
     { icon: Cpu, title: "home.solutions.diagnostics.title", description: "home.solutions.diagnostics.description" },
     { icon: Droplets, title: "home.solutions.irrigation.title", description: "home.solutions.irrigation.description" },
     { icon: Sun, title: "home.solutions.forecasting.title", description: "home.solutions.forecasting.description" },
+];
+
+const features = [
+    { icon: Thermometer, title: "home.features.weather.title", description: "home.features.weather.description" },
+    { icon: Scan, title: "home.features.cropScan.title", description: "home.features.cropScan.description" },
+    { icon: FlaskConical, title: "home.features.sandScan.title", description: "home.features.sandScan.description" },
+    { icon: Briefcase, title: "home.features.expert.title", description: "home.features.expert.description" },
+    { icon: Footprints, title: "home.features.carbon.title", description: "home.features.carbon.description" },
+    { icon: Newspaper, title: "home.features.alerts.title", description: "home.features.alerts.description" },
 ];
 
 export function HomePage({ setActiveView }: HomePageProps) {
@@ -138,6 +147,29 @@ export function HomePage({ setActiveView }: HomePageProps) {
                   )}
                 </div>
             </div>
+        </div>
+      </section>
+      
+      {/* Features Section */}
+      <section className="py-16 md:py-24 bg-background">
+        <div className="container mx-auto px-4 text-center">
+          <h2 className="text-3xl font-bold">{t('home.features.title')}</h2>
+          <p className="mt-2 max-w-2xl mx-auto text-muted-foreground">{t('home.features.subtitle')}</p>
+          <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+            {features.map((feature) => (
+              <Card key={feature.title} className="text-left hover:shadow-lg transition-shadow">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                      <feature.icon className="w-6 h-6 text-primary" />
+                    </div>
+                    <h3 className="text-lg font-semibold">{t(feature.title)}</h3>
+                  </div>
+                  <p className="mt-4 text-sm text-muted-foreground">{t(feature.description)}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         </div>
       </section>
     </div>

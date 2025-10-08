@@ -60,6 +60,34 @@
         "title": "Yield Forecasting",
         "description": "Predict future harvests with high accuracy."
       }
+    },
+    "features": {
+      "title": "Explore Our Features",
+      "subtitle": "A suite of powerful tools designed for the modern farmer.",
+      "weather": {
+        "title": "Weather Analysis",
+        "description": "Get detailed weather forecasts and climate-based risk assessments for your location."
+      },
+      "cropScan": {
+        "title": "Crop Scan",
+        "description": "Instantly diagnose crop diseases and deficiencies with a simple photo."
+      },
+      "sandScan": {
+        "title": "Soil Scan",
+        "description": "Analyze soil composition and health to get recommendations for nutrient management."
+      },
+      "expert": {
+        "title": "Find an Expert",
+        "description": "Connect with experienced agricultural experts for personalized advice."
+      },
+      "carbon": {
+        "title": "Carbon Footprint",
+        "description": "Track and manage your farm's carbon emissions for sustainable practices."
+      },
+      "alerts": {
+        "title": "News & Alerts",
+        "description": "Stay informed with the latest agricultural news, policy updates, and disease alerts."
+      }
     }
   }
 }
