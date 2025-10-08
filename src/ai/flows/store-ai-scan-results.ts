@@ -9,6 +9,9 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { getFirestore, collection, addDoc } from 'firebase/firestore';
+import { firebaseApp } from '@/firebase/client';
+
 
 const StoreAIScanResultsInputSchema = z.object({
   userId: z.string().describe('The ID of the user performing the scan.'),
@@ -45,14 +48,17 @@ async input => {
   } = input;
 
   const appId = process.env.APP_ID ?? '__APP_ID__';
+  
+  const db = getFirestore(firebaseApp);
 
-  const db = await import('@/firebase/admin').then(mod => mod.db);
   if (!db) {
     console.error('Firestore is not initialized.');
     return;
   }
+  
+  const scansCollectionRef = collection(db, 'artifacts', appId, 'users', userId, 'scans');
 
-  await db.collection('artifacts').doc(appId).collection('users').doc(userId).collection('scans').add({
+  await addDoc(scansCollectionRef, {
     timestamp,
     cropName,
     diagnosis,
