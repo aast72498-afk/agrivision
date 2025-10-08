@@ -59,10 +59,10 @@ export function Chatbot() {
     <>
       <Button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg z-50"
+        className="fixed bottom-6 right-6 h-16 w-16 rounded-full shadow-lg z-50 animate-pulse bg-accent hover:bg-accent/90"
         size="icon"
       >
-        <AgriBotIcon className="h-8 w-8" />
+        <AgriBotIcon className="h-9 w-9 text-accent-foreground" />
         <span className="sr-only">Open AgriBot</span>
       </Button>
       <Sheet open={isOpen} onOpenChange={setIsOpen}>
