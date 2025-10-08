@@ -77,6 +77,8 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
                 <DropdownMenuItem>हिन्दी</DropdownMenuItem>
                 <DropdownMenuItem>मराठी</DropdownMenuItem>
                 <DropdownMenuItem>தமிழ்</DropdownMenuItem>
+                <DropdownMenuItem>ગુજરાતી</DropdownMenuItem>
+                <DropdownMenuItem>മലയാളം</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             {user ? (
