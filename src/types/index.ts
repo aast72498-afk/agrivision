@@ -67,6 +67,8 @@ export type NewsArticle = {
     source: string;
     publishedDate: string; // ISO 8601 format
     category: 'Climate News' | 'Crop Disease Alerts';
+    imageUrl: string;
+    imageDescription: string;
 };
   
 export type AgriNewsAndWeatherOutput = {

@@ -7,7 +7,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 const AgriNewsAndWeatherInputSchema = z.object({
   location: z.string().describe('The state in India for which to fetch news and weather.'),
@@ -28,6 +28,8 @@ const NewsArticleSchema = z.object({
   source: z.string().describe('The source of the news, e.g., "Agri News India".'),
   publishedDate: z.string().describe('The publication date in ISO 8601 format.'),
   category: z.enum(['Climate News', 'Crop Disease Alerts']).describe('The category of the news.'),
+  imageUrl: z.string().url().describe('A relevant placeholder image URL for the article.'),
+  imageDescription: z.string().describe('A brief description of the image for alt text.'),
 });
 
 const AgriNewsAndWeatherOutputSchema = z.object({
@@ -52,6 +54,9 @@ The news articles should be relevant to farmers in that state.
 One article should be about climate change's impact on agriculture in the region.
 Two articles should be about current, plausible (but fictional) crop disease alerts for crops commonly grown in that state.
 For example, if the state is Maharashtra, you might mention diseases affecting sugarcane or cotton.
+
+For each article, provide a relevant placeholder image URL from picsum.photos (e.g., https://picsum.photos/seed/some-seed/400/200) and a brief image description.
+
 Ensure the output strictly follows the JSON schema.
 
 State: {{{location}}}
