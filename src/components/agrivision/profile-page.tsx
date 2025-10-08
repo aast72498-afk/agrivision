@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useAuth } from '@/hooks/use-auth';
@@ -157,7 +157,7 @@ export function ProfilePage() {
                     control={control}
                     name="unitSystem"
                     render={({ field }) => (
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select onValueChange={field.onChange} value={field.value}>
                         <SelectTrigger className="w-[180px]">
                           <SelectValue placeholder="Select system" />
                         </SelectTrigger>
@@ -203,3 +203,5 @@ export function ProfilePage() {
     </TooltipProvider>
   );
 }
+
+    
