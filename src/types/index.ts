@@ -15,6 +15,20 @@ export type UserProfile = {
   pushNotificationsEnabled: boolean;
 };
 
+export type ExpertProfile = {
+  id: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  location: string;
+  experience: number;
+  fieldOfExpertise: string;
+  bio: string;
+  isVerified: boolean;
+  rating: number;
+};
+
 export type ScanResult = {
   id: string;
   userId: string;
@@ -55,7 +69,7 @@ export type Crop = {
   expectedYield?: number;
 };
 
-export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'carbon' | 'leaderboard' | 'weather' | 'crops';
+export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'carbon' | 'leaderboard' | 'weather' | 'crops' | 'registerExpert' | 'experts';
 
 export interface AuthContextType {
   user: User | null;

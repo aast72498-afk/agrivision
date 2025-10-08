@@ -3,6 +3,7 @@
     "home": "Home",
     "dashboard": "Dashboard",
     "scan": "Scan Crop & Sand (Analyze Risk)",
+    "experts": "Find Experts",
     "carbon": "Carbon Footprint",
     "leaderboard": "Leaderboard",
     "weather": "Weather & News"
@@ -13,7 +14,8 @@
   },
   "profile": {
     "title": "Profile",
-    "myCrops": "My Crops"
+    "myCrops": "My Crops",
+    "registerAsExpert": "Register as Expert"
   },
   "home": {
     "hero": {

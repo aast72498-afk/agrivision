@@ -13,6 +13,8 @@ import type { ViewType } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { WeatherNewsPage } from '@/components/agrivision/weather-news-page';
 import { MyCropsPage } from '@/components/agrivision/my-crops-page';
+import { RegisterExpertPage } from '@/components/agrivision/register-expert-page';
+import { ExpertsPage } from '@/components/agrivision/experts-page';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '@/lib/i18n';
 
@@ -22,7 +24,7 @@ export default function Home() {
   const { user, loading } = useAuth();
 
   const handleNavigate = (view: ViewType) => {
-    if ((view === 'profile' || view === 'dashboard' || view === 'crops') && !user) {
+    if ((view === 'profile' || view === 'dashboard' || view === 'crops' || view === 'registerExpert') && !user) {
         setIsAuthDialogOpen(true);
     } else {
         setActiveView(view);
@@ -48,6 +50,10 @@ export default function Home() {
         return <WeatherNewsPage />;
       case 'crops':
         return user ? <MyCropsPage /> : <HomePage setActiveView={handleNavigate} />;
+      case 'registerExpert':
+        return user ? <RegisterExpertPage setActiveView={setActiveView} /> : <HomePage setActiveView={handleNavigate} />;
+      case 'experts':
+        return <ExpertsPage />;
       case 'carbon':
       case 'leaderboard':
         return <PlaceholderPage view={activeView} />;

@@ -65,6 +65,68 @@
         "pushNotificationsEnabled"
       ]
     },
+    "ExpertProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ExpertProfile",
+      "type": "object",
+      "description": "Represents an agricultural expert's profile.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ExpertProfile, same as the user ID."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The user's ID from the authentication system."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "The expert's full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Contact email for the expert."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number for the expert."
+        },
+        "location": {
+          "type": "string",
+          "description": "The location of the expert."
+        },
+        "experience": {
+          "type": "number",
+          "description": "Years of experience in the field."
+        },
+        "fieldOfExpertise": {
+          "type": "string",
+          "description": "The expert's primary area of specialization (e.g., Soil Science, Pest Control)."
+        },
+        "bio": {
+          "type": "string",
+          "description": "A detailed biography or description of the expert's skills and services."
+        },
+        "isVerified": {
+          "type": "boolean",
+          "description": "Indicates if the expert's credentials have been verified by the platform."
+        },
+        "rating": {
+          "type": "number",
+          "description": "The expert's average rating from user reviews."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "fullName",
+        "email",
+        "experience",
+        "fieldOfExpertise",
+        "bio"
+      ]
+    },
     "ScanHistory": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "ScanHistory",
@@ -183,6 +245,22 @@
         }
       },
       {
+        "path": "/experts/{expertId}",
+        "definition": {
+          "entityName": "ExpertProfile",
+          "schema": {
+            "$ref": "#/backend/entities/ExpertProfile"
+          },
+          "description": "Stores public profiles for registered experts. The expertId is the same as the user's UID.",
+          "params": [
+            {
+              "name": "expertId",
+              "description": "The unique ID of the expert user."
+            }
+          ]
+        }
+      },
+      {
         "path": "/users/{userId}/scans/{scanId}",
         "definition": {
           "entityName": "ScanHistory",
@@ -223,7 +301,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability for the AgriVision platform.  User profiles, scan history, and crop data are stored in separate subcollections under each user's document, enabling secure and efficient data access.  The structure adheres to the principle of Authorization Independence by avoiding hierarchical `get()` calls in security rules.  This is achieved by structuring data in a way that ownership and access control can be determined directly from the document path and data within the document itself, rather than relying on parent documents. The database also facilitates simple, robust, and easily debuggable security rules. Each collection is structurally segregated to maintain a homogeneous security posture, meaning all documents within a collection share the same security requirements.\n\n**Authorization Independence:** The structure eliminates the need for `get()` calls in security rules by using path-based ownership for user profiles, scan history, and crops. Access control is based on the `userId` in the path, ensuring that only the authenticated user can access their own data.\n\n**QAPs (Rules are not Filters):** The structure enables secure list operations by using path-based ownership. Security rules can easily restrict list access to only the authenticated user's data.\n\n**Profile Data:**  Profile data is stored under `/users/{userId}/profiles/main`, allowing individual user profiles to be managed independently.\n\n**Scan History Data:** Scan history data is stored under `/users/{userId}/scans/{scanId}`.\n\n**Crop Data:** Crop data is stored under `/users/{userId}/crops/{cropId}`, allowing for management of multiple crops per user."
+    "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability for the AgriVision platform.  User profiles, scan history, and crop data are stored in separate subcollections under each user's document, enabling secure and efficient data access. A top-level `experts` collection is added to store public profiles of agricultural experts, allowing for easy querying and display to all users. The structure adheres to the principle of Authorization Independence by avoiding hierarchical `get()` calls in security rules.  This is achieved by structuring data in a way that ownership and access control can be determined directly from the document path and data within the document itself, rather than relying on parent documents. The database also facilitates simple, robust, and easily debuggable security rules. Each collection is structurally segregated to maintain a homogeneous security posture, meaning all documents within a collection share the same security requirements.\n\n**Authorization Independence:** The structure eliminates the need for `get()` calls in security rules by using path-based ownership for user profiles, scan history, and crops. Access control is based on the `userId` in the path, ensuring that only the authenticated user can access their own data. The public `experts` collection is readable by all users.\n\n**QAPs (Rules are not Filters):** The structure enables secure list operations by using path-based ownership. Security rules can easily restrict list access to only the authenticated user's data for their private collections.\n\n**Profile Data:**  Profile data is stored under `/users/{userId}/profiles/main`, allowing individual user profiles to be managed independently.\n\n**Expert Data:** Public expert profiles are stored in `/experts/{expertId}` for easy access by all users.\n\n**Scan History Data:** Scan history data is stored under `/users/{userId}/scans/{scanId}`.\n\n**Crop Data:** Crop data is stored under `/users/{userId}/crops/{cropId}`, allowing for management of multiple crops per user."
   }
 }
-    

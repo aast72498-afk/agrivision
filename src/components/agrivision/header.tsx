@@ -8,7 +8,7 @@ import type { ViewType } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { getAuth, signOut } from 'firebase/auth';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu';
-import { User as UserIcon, LogOut, Languages, Wheat, Sun, Moon } from 'lucide-react';
+import { User as UserIcon, LogOut, Languages, Wheat, Sun, Moon, Briefcase } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { ThemeToggle } from './theme-toggle';
 import { useTheme } from 'next-themes';
@@ -33,6 +33,7 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
     { name: t('nav.home'), view: 'home' },
     { name: t('nav.dashboard'), view: 'dashboard' },
     { name: t('nav.scan'), view: 'scan' },
+    { name: t('nav.experts'), view: 'experts' },
     { name: t('nav.carbon'), view: 'carbon' },
     { name: t('nav.leaderboard'), view: 'leaderboard' },
     { name: t('nav.weather'), view: 'weather' },
@@ -98,6 +99,10 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
                   <DropdownMenuItem onClick={() => setActiveView('crops')}>
                     <Wheat className="mr-2 h-4 w-4" />
                     <span>{t('profile.myCrops')}</span>
+                  </DropdownMenuItem>
+                   <DropdownMenuItem onClick={() => setActiveView('registerExpert')}>
+                    <Briefcase className="mr-2 h-4 w-4" />
+                    <span>{t('profile.registerAsExpert')}</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                    <DropdownMenuSub>
