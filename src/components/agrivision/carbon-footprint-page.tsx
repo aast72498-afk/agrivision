@@ -204,7 +204,7 @@ export function CarbonFootprintPage() {
   const userRank = useMemo(() => {
     if (!user || !leaderboard || leaderboard.length === 0) return 'N/A';
     const rank = leaderboard.findIndex(u => u.userId === user.uid) + 1;
-    return rank > 0 ? `#${rank}` : 'N/A';
+    return rank > 0 ? `#${rank}` : 'Unranked';
   }, [leaderboard, user]);
 
   const recentSavingsData = useMemo(() => {
@@ -353,13 +353,23 @@ export function CarbonFootprintPage() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {isLeaderboardLoading ? <TableSkeleton rows={4} cols={3}/> : leaderboard && leaderboard.length > 0 ? leaderboard.map((u, index) => (
-                                        <TableRow key={u.userId} className={cn(u.userId === user?.uid && 'bg-accent/50')}>
-                                            <TableCell className="font-bold">#{index + 1}</TableCell>
-                                            <TableCell>{u.fullName} {u.userId === user?.uid && '(You)'}</TableCell>
-                                            <TableCell className="text-right">{u.carbonCredits?.toFixed(1)}</TableCell>
+                                    {isLeaderboardLoading ? (
+                                        <TableSkeleton rows={4} cols={3}/> 
+                                    ) : leaderboard && leaderboard.length > 0 ? (
+                                        leaderboard.map((u, index) => (
+                                            <TableRow key={u.userId} className={cn(u.userId === user?.uid && 'bg-accent/50')}>
+                                                <TableCell className="font-bold">#{index + 1}</TableCell>
+                                                <TableCell>{u.fullName} {u.userId === user?.uid && '(You)'}</TableCell>
+                                                <TableCell className="text-right">{u.carbonCredits?.toFixed(1)}</TableCell>
+                                            </TableRow>
+                                        )) 
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={3} className="text-center h-24">
+                                                Leaderboard data is not available yet.
+                                            </TableCell>
                                         </TableRow>
-                                    )) : <TableRow><TableCell colSpan={3} className="text-center h-24">Leaderboard data is not available yet.</TableCell></TableRow>}
+                                    )}
                                 </TableBody>
                             </Table>
                         </CardContent>
@@ -500,5 +510,7 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
+
+    
 
     
