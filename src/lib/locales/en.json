@@ -4,7 +4,6 @@
     "dashboard": "Dashboard",
     "scan": "Scan Crop & Soil (Analyze Risk)",
     "experts": "Find Experts",
-    "carbon": "Carbon Footprint",
     "weather": "Weather & News"
   },
   "auth": {
@@ -78,10 +77,6 @@
       "expert": {
         "title": "Find an Expert",
         "description": "Connect with experienced agricultural experts for personalized advice."
-      },
-      "carbon": {
-        "title": "Carbon Footprint",
-        "description": "Track and manage your farm's carbon emissions for sustainable practices."
       },
       "alerts": {
         "title": "News & Alerts",

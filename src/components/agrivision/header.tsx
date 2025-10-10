@@ -34,7 +34,6 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
     { name: t('nav.dashboard'), view: 'dashboard' },
     { name: t('nav.scan'), view: 'scan' },
     { name: t('nav.experts'), view: 'experts' },
-    { name: t('nav.carbon'), view: 'carbon' },
     { name: t('nav.weather'), view: 'weather' },
   ];
 

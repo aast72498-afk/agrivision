@@ -107,7 +107,7 @@ export type LeaderboardEntry = {
   carbonCredits: number;
 };
 
-export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'carbon' | 'weather' | 'crops' | 'registerExpert' | 'experts';
+export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts';
 
 export interface AuthContextType {
   user: User | null;

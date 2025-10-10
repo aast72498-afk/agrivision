@@ -37,7 +37,6 @@ const features = [
     { icon: Scan, title: "home.features.cropScan.title", description: "home.features.cropScan.description" },
     { icon: FlaskConical, title: "home.features.sandScan.title", description: "home.features.sandScan.description" },
     { icon: Briefcase, title: "home.features.expert.title", description: "home.features.expert.description" },
-    { icon: Footprints, title: "home.features.carbon.title", description: "home.features.carbon.description" },
     { icon: Newspaper, title: "home.features.alerts.title", description: "home.features.alerts.description" },
 ];
 

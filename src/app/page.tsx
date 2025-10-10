@@ -6,7 +6,6 @@ import { HomePage } from '@/components/agrivision/home-page';
 import { DashboardPage } from '@/components/agrivision/dashboard-page';
 import { ScanCropPage } from '@/components/agrivision/scan-crop-page';
 import { ProfilePage } from '@/components/agrivision/profile-page';
-import { CarbonFootprintPage } from '@/components/agrivision/carbon-footprint-page';
 import { Footer } from '@/components/agrivision/footer';
 import { AuthDialog } from '@/components/agrivision/auth-dialog';
 import type { ViewType } from '@/types';
@@ -24,7 +23,7 @@ export default function Home() {
   const { user, loading } = useAuth();
 
   const handleNavigate = (view: ViewType) => {
-    if ((view === 'profile' || view === 'dashboard' || view === 'crops' || view === 'registerExpert' || view === 'carbon') && !user) {
+    if ((view === 'profile' || view === 'dashboard' || view === 'crops' || view === 'registerExpert') && !user) {
         setIsAuthDialogOpen(true);
     } else {
         setActiveView(view);
@@ -54,8 +53,6 @@ export default function Home() {
         return user ? <RegisterExpertPage setActiveView={setActiveView} /> : <HomePage setActiveView={handleNavigate} />;
       case 'experts':
         return <ExpertsPage />;
-      case 'carbon':
-        return user? <CarbonFootprintPage /> : <HomePage setActiveView={handleNavigate} />;
       default:
         return <HomePage setActiveView={handleNavigate} />;
     }
