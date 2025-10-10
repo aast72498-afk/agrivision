@@ -25,7 +25,14 @@ const StoreAIScanResultsInputSchema = z.object({
 
 export type StoreAIScanResultsInput = z.infer<typeof StoreAIScanResultsInputSchema>;
 
-const StoreAIScanResultsOutputSchema = StoreAIScanResultsInputSchema;
+// The output schema now explicitly nests the results, matching Firestore structure.
+const StoreAIScanResultsOutputSchema = z.object({
+    userId: z.string(),
+    timestamp: z.string(),
+    scanType: z.enum(['crop', 'soil']),
+    imageThumbnail: z.string(),
+    results: z.any(),
+});
 export type StoreAIScanResultsOutput = z.infer<typeof StoreAIScanResultsOutputSchema>;
 
 
@@ -39,7 +46,13 @@ const storeAIScanResultsFlow = ai.defineFlow({
   outputSchema: StoreAIScanResultsOutputSchema,
 },
 async input => {
-  // This flow now simply validates and returns the input data.
-  // The client will handle the Firestore write operation.
-  return input;
+  // This flow now simply validates and returns the input data,
+  // ensuring the `results` object is correctly nested.
+  return {
+      userId: input.userId,
+      timestamp: input.timestamp,
+      scanType: input.scanType,
+      imageThumbnail: input.imageThumbnail,
+      results: input.results, // The results are already an object.
+  };
 });

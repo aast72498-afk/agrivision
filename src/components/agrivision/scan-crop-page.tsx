@@ -411,6 +411,8 @@ export function ScanCropPage() {
         ) : scanHistory && scanHistory.length > 0 ? (
           <ul className="space-y-4">
             {scanHistory.map(scan => {
+              if (!scan.results) return null; // Defensive check
+
               const isCropScan = scan.scanType === 'crop';
               const results = scan.results as any;
               const title = isCropScan ? results.cropName : 'Soil Analysis';
