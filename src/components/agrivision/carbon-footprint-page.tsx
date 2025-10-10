@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
-import { collection, doc, serverTimestamp, query, orderBy, limit, writeBatch } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import type { ActivityLog, CarbonPractice, UserProfile } from '@/types';
 import { Leaf, Award, BarChart, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
@@ -23,8 +23,6 @@ import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { practices as defaultPractices } from '@/lib/carbon-practices.json';
-import { FirestorePermissionError } from '@/firebase/errors';
-import { errorEmitter } from '@/firebase/error-emitter';
 
 
 const activitySchema = z.object({
@@ -67,27 +65,22 @@ export function CarbonFootprintPage() {
   });
 
   useEffect(() => {
-    // Bootstrap default practices if the collection is empty
+    // Bootstrap default practices if the collection is empty and not loading.
     if (firestore && practices?.length === 0 && !arePracticesLoading) {
-        const batch = writeBatch(firestore);
-        defaultPractices.forEach(practice => {
-            const docRef = doc(firestore, 'carbonPractices', practice.id);
-            batch.set(docRef, practice);
-        });
-        
-        batch.commit().then(() => {
-            toast({ title: "Setup Complete", description: "Default carbon practices have been loaded." });
-        }).catch(error => {
-            const permissionError = new FirestorePermissionError({
-              path: '/carbonPractices', // Path for batch write might not be specific to one doc
-              operation: 'write',
-              requestResourceData: defaultPractices,
-            });
-            errorEmitter.emit('permission-error', permissionError);
-            toast({ variant: "destructive", title: "Setup Failed", description: "Could not load default practices." });
-        });
+      let practicesLoaded = 0;
+      defaultPractices.forEach(practice => {
+        const docRef = doc(firestore, 'carbonPractices', practice.id);
+        // Use setDocumentNonBlocking for each practice to align with security rules for individual document writes.
+        // This avoids a complex batch write rule.
+        setDocumentNonBlocking(docRef, practice, {});
+        practicesLoaded++;
+      });
+      if (practicesLoaded > 0) {
+        toast({ title: "Setup Complete", description: "Default carbon practices have been loaded." });
+      }
     }
 }, [practices, arePracticesLoading, firestore, toast]);
+
 
   const onSubmit = async (data: ActivityFormValues) => {
     if (!user || !userProfile || !practices) return;
@@ -321,6 +314,8 @@ const TableSkeleton = () => (
         </TableRow>
     ))
 );
+
+    
 
     
 
