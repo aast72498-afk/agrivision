@@ -35,9 +35,9 @@ const activitySchema = z.object({
   pesticideUsed: z.string().optional(),
   pesticideAmount: z.coerce.number().optional(),
   notes: z.string().optional(),
-  activityPhoto: z.any().refine(files => files?.length === 1, 'Activity photo is required.'),
-  cropPhoto: z.any().refine(files => files?.length === 1, 'Crop photo is required.'),
-  pesticidePhoto: z.any().refine(files => files?.length === 1, 'Pesticide photo or receipt is required.'),
+  activityPhoto: z.any().refine(files => files instanceof FileList && files.length === 1, 'Activity photo is required.'),
+  cropPhoto: z.any().refine(files => files instanceof FileList && files.length === 1, 'Crop photo is required.'),
+  pesticidePhoto: z.any().refine(files => files instanceof FileList && files.length === 1, 'Pesticide photo or receipt is required.'),
 });
 
 type ActivityFormValues = z.infer<typeof activitySchema>;
@@ -87,8 +87,8 @@ export function CarbonFootprintPage() {
       const storage = getStorage();
       const storageRef = ref(storage, path);
       const dataUri = await fileToDataUri(file);
-      await uploadString(storageRef, dataUri, 'data_url');
-      return getDownloadURL(storageRef);
+      const uploadResult = await uploadString(storageRef, dataUri, 'data_url');
+      return getDownloadURL(uploadResult.ref);
   };
 
   const onSubmit = async (data: ActivityFormValues) => {
@@ -110,11 +110,9 @@ export function CarbonFootprintPage() {
             return;
         }
 
-        const [activityPhotoUri, cropPhotoUri, pesticidePhotoUri] = await Promise.all([
-            fileToDataUri(activityPhotoFile),
-            fileToDataUri(cropPhotoFile),
-            fileToDataUri(pesticidePhotoFile),
-        ]);
+        const activityPhotoUri = await fileToDataUri(activityPhotoFile);
+        const cropPhotoUri = await fileToDataUri(cropPhotoFile);
+        const pesticidePhotoUri = await fileToDataUri(pesticidePhotoFile);
         
         if (!activityPhotoUri || !cropPhotoUri || !pesticidePhotoUri) {
              toast({ variant: 'destructive', title: 'Image Processing Failed', description: 'Could not process images for analysis. Please try again.' });
@@ -509,5 +507,4 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
     ))
 );
 
-    
     
