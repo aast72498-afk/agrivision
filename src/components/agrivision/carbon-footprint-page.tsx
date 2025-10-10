@@ -115,11 +115,16 @@ export function CarbonFootprintPage() {
         const activityPhotoFile = data.activityPhoto?.[0];
         const cropPhotoFile = data.cropPhoto?.[0];
         const pesticidePhotoFile = data.pesticidePhoto?.[0];
+        
+        if (!activityPhotoFile || !cropPhotoFile || !pesticidePhotoFile) {
+            toast({ variant: 'destructive', title: 'Missing Images', description: 'Please upload all three required images.' });
+            return;
+        }
 
         const [activityPhotoUri, cropPhotoUri, pesticidePhotoUri] = await Promise.all([
-            activityPhotoFile ? fileToDataUri(activityPhotoFile) : Promise.resolve(undefined),
-            cropPhotoFile ? fileToDataUri(cropPhotoFile) : Promise.resolve(undefined),
-            pesticidePhotoFile ? fileToDataUri(pesticidePhotoFile) : Promise.resolve(undefined),
+            fileToDataUri(activityPhotoFile),
+            fileToDataUri(cropPhotoFile),
+            fileToDataUri(pesticidePhotoFile),
         ]);
 
       const calculationResult = await calculateCarbonCredits({
@@ -138,12 +143,11 @@ export function CarbonFootprintPage() {
 
       const timestamp = new Date().getTime();
       const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
-          activityPhotoFile ? uploadImage(activityPhotoFile, `activities/${user.uid}/${timestamp}_activity.jpg`) : Promise.resolve(null),
-          cropPhotoFile ? uploadImage(cropPhotoFile, `activities/${user.uid}/${timestamp}_crop.jpg`) : Promise.resolve(null),
-          pesticidePhotoFile ? uploadImage(pesticidePhotoFile, `activities/${user.uid}/${timestamp}_pesticide.jpg`) : Promise.resolve(null),
+          uploadImage(activityPhotoFile, `activities/${user.uid}/${timestamp}_activity.jpg`),
+          uploadImage(cropPhotoFile, `activities/${user.uid}/${timestamp}_crop.jpg`),
+          uploadImage(pesticidePhotoFile, `activities/${user.uid}/${timestamp}_pesticide.jpg`),
       ]);
       
-      // Ensure all required images were uploaded before proceeding
       if (!activityPhotoUrl || !cropPhotoUrl || !pesticidePhotoUrl) {
           toast({ variant: 'destructive', title: 'Upload Incomplete', description: 'One or more images failed to upload. The activity was not logged.' });
           return;
@@ -510,7 +514,3 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
-
-    
-
-    
