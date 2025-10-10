@@ -16,8 +16,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
 import { collection, doc, serverTimestamp, query, orderBy, limit } from 'firebase/firestore';
 import { getStorage, ref, uploadString, getDownloadURL } from 'firebase/storage';
-import type { ActivityLog, CarbonPractice, UserProfile, LeaderboardEntry } from '@/types';
-import { Leaf, Award, BarChart, PlusCircle, Lightbulb, Image as ImageIcon, CheckCircle, XCircle, Upload } from 'lucide-react';
+import type { ActivityLog, CarbonPractice, UserProfile, LeaderboardEntry, CalculateCarbonCreditsOutput } from '@/types';
+import { Leaf, Award, BarChart, PlusCircle, Lightbulb, Image as ImageIcon, CheckCircle, XCircle, Upload, TrendingUp, Info } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
 import { Skeleton } from '../ui/skeleton';
@@ -26,6 +26,8 @@ import { practices as defaultPractices } from '@/lib/carbon-practices.json';
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '../ui/tooltip';
 import { cn } from '@/lib/utils';
 import { Badge } from '../ui/badge';
+import { Bar, ResponsiveContainer, XAxis, YAxis, Tooltip as RechartsTooltip, BarChart as RechartsBarChart } from 'recharts';
+
 
 const activitySchema = z.object({
   activityName: z.string().min(1, 'Please select an activity.'),
@@ -52,7 +54,7 @@ export function CarbonFootprintPage() {
   const { user } = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
-  const [latestAdvice, setLatestAdvice] = useState<{ advice: string; details: string; isApproved: boolean } | null>(null);
+  const [latestAdvice, setLatestAdvice] = useState<CalculateCarbonCreditsOutput | null>(null);
 
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'profiles', 'main') : null, [user, firestore]);
   const activitiesRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'activities') : null, [user, firestore]);
@@ -157,7 +159,7 @@ export function CarbonFootprintPage() {
         description: "Your new AI-powered advice is available below.",
       });
 
-      setLatestAdvice({ advice: calculationResult.reductionAdvice, details: calculationResult.verificationDetails, isApproved: calculationResult.isApproved });
+      setLatestAdvice(calculationResult);
       reset();
     } catch (error) {
       console.error('Failed to log activity:', error);
@@ -180,6 +182,14 @@ export function CarbonFootprintPage() {
     const rank = leaderboard.findIndex(u => u.userId === user.uid) + 1;
     return rank > 0 ? `#${rank}` : 'N/A';
   }, [leaderboard, user]);
+
+  const recentSavingsData = useMemo(() => {
+    if (!activities) return [];
+    return activities.map(act => ({
+      name: act.activityName.split(' ')[0],
+      savings: act.estimatedCO2SavedKg,
+    })).reverse();
+  }, [activities]);
 
 
   return (
@@ -264,100 +274,128 @@ export function CarbonFootprintPage() {
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div>
-                            <h4 className="font-semibold">Verification Details</h4>
-                            <p className="text-sm text-muted-foreground">{latestAdvice.details}</p>
+                            <h4 className="font-semibold flex items-center gap-2"><Info /> Verification Details</h4>
+                            <p className="text-sm text-muted-foreground">{latestAdvice.verificationDetails}</p>
                         </div>
                         <div>
-                            <h4 className="font-semibold">Personalized Advice</h4>
-                            <p className="text-sm text-muted-foreground">{latestAdvice.advice}</p>
+                            <h4 className="font-semibold flex items-center gap-2"><TrendingUp /> Climate Impact Analysis</h4>
+                            <p className="text-sm text-muted-foreground">{latestAdvice.climateImpactAnalysis}</p>
+                        </div>
+                        <div>
+                            <h4 className="font-semibold flex items-center gap-2"><Lightbulb /> Personalized Advice</h4>
+                            <p className="text-sm text-muted-foreground">{latestAdvice.reductionAdvice}</p>
                         </div>
                     </CardContent>
                 </Card>
                 )}
-
+                
                 <Card>
                     <CardHeader>
-                        <CardTitle>District Leaderboard</CardTitle>
-                        <CardDescription>Top carbon savers in your area.</CardDescription>
+                        <CardTitle>Recent CO₂ Savings</CardTitle>
+                        <CardDescription>A look at the savings from your last 5 activities.</CardDescription>
                     </CardHeader>
-                    <CardContent>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Rank</TableHead>
-                                    <TableHead>Farmer</TableHead>
-                                    <TableHead className="text-right">Carbon Credits</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {isLeaderboardLoading ? <TableSkeleton rows={4} cols={3}/> : leaderboard && leaderboard.length > 0 ? leaderboard.map((u, index) => (
-                                    <TableRow key={u.userId} className={u.userId === user?.uid ? 'bg-accent/50' : ''}>
-                                        <TableCell className="font-bold">#{index + 1}</TableCell>
-                                        <TableCell>{u.fullName} {u.userId === user?.uid && '(You)'}</TableCell>
-                                        <TableCell className="text-right">{u.carbonCredits?.toFixed(1)}</TableCell>
-                                    </TableRow>
-                                )) : <TableRow><TableCell colSpan={3} className="text-center h-24">Leaderboard data is not available yet.</TableCell></TableRow>}
-                            </TableBody>
-                        </Table>
+                    <CardContent className="h-64">
+                         <ResponsiveContainer width="100%" height="100%">
+                            <RechartsBarChart data={recentSavingsData}>
+                                <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
+                                <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value} kg`} />
+                                <RechartsTooltip 
+                                    contentStyle={{ 
+                                        backgroundColor: 'hsl(var(--background))', 
+                                        border: '1px solid hsl(var(--border))',
+                                        borderRadius: 'var(--radius)',
+                                    }}
+                                    cursor={{fill: 'hsl(var(--muted))'}}
+                                />
+                                <Bar dataKey="savings" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                            </RechartsBarChart>
+                        </ResponsiveContainer>
                     </CardContent>
                 </Card>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Recent Activity History</CardTitle>
-                        <CardDescription>A log of your latest climate-smart activities.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Activity</TableHead>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>CO2 Saved (kg)</TableHead>
-                                    <TableHead className="text-right">Credits</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {areActivitiesLoading ? (
-                                    <TableSkeleton rows={3} cols={5} />
-                                ) : activities && activities.length > 0 ? (
-                                    activities.map(activity => (
-                                        <TableRow key={activity.id}>
-                                            <TableCell className="font-medium">{activity.activityName}</TableCell>
-                                            <TableCell>{activity.date ? formatDistanceToNow(new Date(activity.date.seconds * 1000), { addSuffix: true }) : 'N/A'}</TableCell>
-                                            <TableCell>
-                                                <Tooltip>
-                                                    <TooltipTrigger>
-                                                        <span className={cn('px-2 py-1 text-xs font-semibold rounded-full', {
-                                                            'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300': activity.verificationStatus === 'Pending',
-                                                            'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300': activity.verificationStatus === 'Verified',
-                                                            'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300': activity.verificationStatus === 'Rejected',
-                                                        })}>
-                                                            {activity.verificationStatus}
-                                                        </span>
-                                                    </TooltipTrigger>
-                                                    <TooltipContent>
-                                                        {activity.verificationStatus === 'Pending' && <p>This activity is awaiting verification.</p>}
-                                                        {activity.verificationStatus === 'Verified' && <p>This activity has been verified by our system.</p>}
-                                                        {activity.verificationStatus === 'Rejected' && <p>This activity was rejected during verification.</p>}
-                                                    </TooltipContent>
-                                                </Tooltip>
-                                            </TableCell>
-                                            <TableCell>{activity.estimatedCO2SavedKg.toFixed(2)}</TableCell>
-                                            <TableCell className="text-right">{activity.rewardPoints}</TableCell>
-                                        </TableRow>
-                                    ))
-                                ) : (
+                
+                <div className="grid md:grid-cols-2 gap-8">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>District Leaderboard</CardTitle>
+                            <CardDescription>Top carbon savers in your area.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Table>
+                                <TableHeader>
                                     <TableRow>
-                                        <TableCell colSpan={5} className="h-24 text-center">
-                                            You haven't logged any activities yet.
-                                        </TableCell>
+                                        <TableHead>Rank</TableHead>
+                                        <TableHead>Farmer</TableHead>
+                                        <TableHead className="text-right">Credits</TableHead>
                                     </TableRow>
-                                )}
-                            </TableBody>
-                        </Table>
-                    </CardContent>
-                </Card>
+                                </TableHeader>
+                                <TableBody>
+                                    {isLeaderboardLoading ? <TableSkeleton rows={4} cols={3}/> : leaderboard && leaderboard.length > 0 ? leaderboard.map((u, index) => (
+                                        <TableRow key={u.userId} className={u.userId === user?.uid ? 'bg-accent/50' : ''}>
+                                            <TableCell className="font-bold">#{index + 1}</TableCell>
+                                            <TableCell>{u.fullName} {u.userId === user?.uid && '(You)'}</TableCell>
+                                            <TableCell className="text-right">{u.carbonCredits?.toFixed(1)}</TableCell>
+                                        </TableRow>
+                                    )) : <TableRow><TableCell colSpan={3} className="text-center h-24">Leaderboard data is not available yet.</TableCell></TableRow>}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Recent Activity History</CardTitle>
+                            <CardDescription>A log of your latest climate-smart activities.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Activity</TableHead>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead className="text-right">Credits</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {areActivitiesLoading ? (
+                                        <TableSkeleton rows={3} cols={4} />
+                                    ) : activities && activities.length > 0 ? (
+                                        activities.map(activity => (
+                                            <TableRow key={activity.id}>
+                                                <TableCell className="font-medium">{activity.activityName}</TableCell>
+                                                <TableCell>{activity.date ? formatDistanceToNow(new Date(activity.date.seconds * 1000), { addSuffix: true }) : 'N/A'}</TableCell>
+                                                <TableCell>
+                                                    <Tooltip>
+                                                        <TooltipTrigger>
+                                                            <span className={cn('px-2 py-1 text-xs font-semibold rounded-full', {
+                                                                'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300': activity.verificationStatus === 'Pending',
+                                                                'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300': activity.verificationStatus === 'Verified',
+                                                                'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300': activity.verificationStatus === 'Rejected',
+                                                            })}>
+                                                                {activity.verificationStatus}
+                                                            </span>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>
+                                                            {activity.verificationStatus === 'Pending' && <p>This activity is awaiting verification.</p>}
+                                                            {activity.verificationStatus === 'Verified' && <p>This activity has been verified by our system.</p>}
+                                                            {activity.verificationStatus === 'Rejected' && <p>This activity was rejected during verification.</p>}
+                                                        </TooltipContent>
+                                                    </Tooltip>
+                                                </TableCell>
+                                                <TableCell className="text-right">{activity.rewardPoints}</TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="h-24 text-center">
+                                                You haven't logged any activities yet.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </div>
             </div>
         </div>
         </div>
@@ -438,6 +476,3 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
-
-    
-    

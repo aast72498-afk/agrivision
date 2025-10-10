@@ -27,7 +27,8 @@ export type CalculateCarbonCreditsInput = z.infer<typeof CalculateCarbonCreditsI
 const CalculateCarbonCreditsOutputSchema = z.object({
   estimatedCO2SavedKg: z.number().describe('The estimated kilograms of CO2 saved, adjusted after verification.'),
   rewardPoints: z.number().describe('The carbon credit points awarded for the activity.'),
-  reductionAdvice: z.string().describe('Personalized advice on how to further reduce carbon emissions for this activity.'),
+  reductionAdvice: z.string().describe('Personalized advice on how to further reduce carbon emissions for this activity, including practices to avoid.'),
+  climateImpactAnalysis: z.string().describe('An analysis of the positive and negative climate impacts of the logged activity.'),
   isApproved: z.boolean().describe('Whether the AI model approved the activity based on the provided evidence.'),
   verificationDetails: z.string().describe('A summary of the AI\'s verification process and reasoning.'),
 });
@@ -53,7 +54,8 @@ const carbonAdvisorPrompt = ai.definePrompt({
 A farmer has logged a climate-smart activity with supporting evidence. Your task is to:
 1. Analyze the provided text and images to verify the claim.
 2. Calculate the CO2 savings and award points based on your verification.
-3. Provide specific, actionable advice for improvement.
+3. Provide a climate impact analysis.
+4. Provide specific, actionable advice for improvement, including practices to avoid.
 
 Activity Details:
 - Activity: {{{activityName}}}
@@ -78,9 +80,10 @@ Verification and Calculation Rules:
     *   If approved but with low confidence (e.g., blurry images), you may apply a smaller penalty (e.g., 10-25%) to the CO2 savings.
 4.  **Reward Points:** 1 point per 1 kg of CO2 saved (rounded to the nearest whole number).
 5.  **Verification Details:** Briefly explain your reasoning. Why was it approved or rejected? What did the images show?
-6.  **Advice Generation:** Provide a short (1-2 sentences) paragraph of personalized advice.
+6.  **Climate Impact Analysis:** In 1-2 sentences, explain the climate effect of this specific activity. For example, "Reduced tillage helps sequester carbon in the soil, but the use of a synthetic pesticide slightly offsets this benefit by contributing to greenhouse gas emissions during its production."
+7.  **Advice Generation:** Provide a short (1-2 sentences) paragraph of personalized advice.
     *   If rejected, explain what was wrong and how to log it correctly.
-    *   If approved, suggest a complementary practice or an improvement.
+    *   If approved, suggest a complementary practice or an improvement. Mention practices to avoid. For example, "To improve further, consider using a bio-pesticide instead. Avoid intensive tillage, as it releases stored carbon."
     *   The advice should be encouraging and practical.
 
 Respond with the final JSON object.`,

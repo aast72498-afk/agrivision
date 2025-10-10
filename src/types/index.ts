@@ -84,6 +84,16 @@ export type ActivityLog = {
     activityPhotoUrl?: string;
 };
 
+export type CalculateCarbonCreditsOutput = {
+    estimatedCO2SavedKg: number;
+    rewardPoints: number;
+    reductionAdvice: string;
+    climateImpactAnalysis: string;
+    isApproved: boolean;
+    verificationDetails: string;
+};
+
+
 export type CarbonPractice = {
     id: string;
     name: string;
