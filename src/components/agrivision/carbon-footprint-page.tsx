@@ -35,10 +35,11 @@ const activitySchema = z.object({
   pesticideUsed: z.string().optional(),
   pesticideAmount: z.coerce.number().optional(),
   notes: z.string().optional(),
-  activityPhoto: z.any().optional(),
-  cropPhoto: z.any().optional(),
-  pesticidePhoto: z.any().optional(),
+  activityPhoto: z.any().refine(files => files?.length === 1, 'Activity photo is required.'),
+  cropPhoto: z.any().refine(files => files?.length === 1, 'Crop photo is required.'),
+  pesticidePhoto: z.any().refine(files => files?.length === 1, 'Pesticide photo or receipt is required.'),
 });
+
 type ActivityFormValues = z.infer<typeof activitySchema>;
 
 const fileToDataUri = (file: File): Promise<string> => {
@@ -119,6 +120,8 @@ export function CarbonFootprintPage() {
         pesticidePhoto: pesticidePhotoUri,
       });
 
+      setLatestAdvice(calculationResult);
+
       const timestamp = new Date().getTime();
       const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
           data.activityPhoto?.[0] ? uploadImage(data.activityPhoto[0], `activities/${user.uid}/${timestamp}_activity.jpg`) : Promise.resolve(null),
@@ -142,24 +145,25 @@ export function CarbonFootprintPage() {
         addDocumentNonBlocking(activitiesRef, newActivity);
       }
       
-      const newTotalCredits = (userProfile.carbonCredits || 0) + calculationResult.rewardPoints;
-      if (userProfileRef) {
-        setDocumentNonBlocking(userProfileRef, { carbonCredits: newTotalCredits }, { merge: true });
+      if (calculationResult.isApproved && calculationResult.rewardPoints > 0) {
+        const newTotalCredits = (userProfile.carbonCredits || 0) + calculationResult.rewardPoints;
+        if (userProfileRef) {
+            setDocumentNonBlocking(userProfileRef, { carbonCredits: newTotalCredits }, { merge: true });
+        }
+        
+        const leaderboardDocRef = doc(firestore, 'leaderboard', user.uid);
+        setDocumentNonBlocking(leaderboardDocRef, {
+            userId: user.uid,
+            fullName: userProfile.fullName,
+            carbonCredits: newTotalCredits
+        }, { merge: true });
       }
-      
-      const leaderboardDocRef = doc(firestore, 'leaderboard', user.uid);
-      setDocumentNonBlocking(leaderboardDocRef, {
-        userId: user.uid,
-        fullName: userProfile.fullName,
-        carbonCredits: newTotalCredits
-      }, { merge: true });
 
       toast({ 
         title: calculationResult.isApproved ? `Success! ${calculationResult.rewardPoints} credits earned.` : 'Activity Logged', 
-        description: "Your new AI-powered advice is available below.",
+        description: calculationResult.verificationDetails,
       });
 
-      setLatestAdvice(calculationResult);
       reset();
     } catch (error) {
       console.error('Failed to log activity:', error);
@@ -476,3 +480,7 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
+
+    
+
+    
