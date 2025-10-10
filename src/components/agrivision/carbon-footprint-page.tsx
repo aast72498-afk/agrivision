@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useMemo, useRef } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useState, useMemo, useRef, useEffect } from 'react';
+import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -16,7 +16,7 @@ import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlo
 import { collection, doc, serverTimestamp, query, orderBy, limit } from 'firebase/firestore';
 import { getStorage, ref, uploadString, getDownloadURL } from 'firebase/storage';
 import type { ActivityLog, CarbonPractice, UserProfile, LeaderboardEntry } from '@/types';
-import { Leaf, Award, BarChart, PlusCircle, Lightbulb, Image as ImageIcon, CheckCircle, XCircle } from 'lucide-react';
+import { Leaf, Award, BarChart, PlusCircle, Lightbulb, Image as ImageIcon, CheckCircle, XCircle, Upload } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
 import { Skeleton } from '../ui/skeleton';
@@ -24,6 +24,7 @@ import { Textarea } from '../ui/textarea';
 import { practices as defaultPractices } from '@/lib/carbon-practices.json';
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '../ui/tooltip';
 import { cn } from '@/lib/utils';
+import { Badge } from '../ui/badge';
 
 const activitySchema = z.object({
   activityName: z.string().min(1, 'Please select an activity.'),
@@ -33,7 +34,7 @@ const activitySchema = z.object({
   notes: z.string().optional(),
   activityPhoto: z.any().refine(files => files?.length > 0, 'Activity photo is required.'),
   cropPhoto: z.any().refine(files => files?.length > 0, 'Crop photo is required.'),
-  pesticidePhoto: z.any().refine(files => files?.length > 0, 'Pesticide photo is required.'),
+  pesticidePhoto: z.any().refine(files => files?.length > 0, 'Pesticide photo or receipt is required.'),
 });
 type ActivityFormValues = z.infer<typeof activitySchema>;
 
@@ -65,7 +66,7 @@ export function CarbonFootprintPage() {
   const practices: CarbonPractice[] = defaultPractices;
   const arePracticesLoading = false;
   
-  const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm<ActivityFormValues>({
+  const form = useForm<ActivityFormValues>({
     resolver: zodResolver(activitySchema),
     defaultValues: {
       activityName: undefined,
@@ -75,6 +76,8 @@ export function CarbonFootprintPage() {
       notes: ''
     }
   });
+
+  const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = form;
 
   const uploadImage = async (file: File, path: string): Promise<string | null> => {
       if (!file) return null;
@@ -236,9 +239,9 @@ export function CarbonFootprintPage() {
                                 <Textarea id="notes" {...register('notes')} placeholder="e.g., Applied after heavy rainfall." />
                             </div>
 
-                            <ImageUploadField id="activityPhoto" label="Photo of Activity" register={register} error={errors.activityPhoto?.message as string | undefined} />
-                            <ImageUploadField id="cropPhoto" label="Photo of Crop" register={register} error={errors.cropPhoto?.message as string | undefined} />
-                            <ImageUploadField id="pesticidePhoto" label="Photo of Pesticide" register={register} error={errors.pesticidePhoto?.message as string | undefined} />
+                            <ImageUploadField control={control} name="activityPhoto" label="Photo of Activity" />
+                            <ImageUploadField control={control} name="cropPhoto" label="Photo of Crop" />
+                            <ImageUploadField control={control} name="pesticidePhoto" label="Photo of Pesticide / Receipt" />
 
                         </CardContent>
                         <CardFooter>
@@ -361,39 +364,47 @@ export function CarbonFootprintPage() {
   );
 }
 
-const ImageUploadField = ({ id, label, register, error }: { id: keyof ActivityFormValues, label: string, register: any, error?: string }) => {
-    const [fileName, setFileName] = useState('');
+const ImageUploadField = ({ name, control, label }: { name: keyof ActivityFormValues, control: any, label: string }) => {
     const fileInputRef = useRef<HTMLInputElement>(null);
-
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        setFileName(file ? file.name : '');
-    };
+    const files = useWatch({ control, name });
+    const hasFile = files && files.length > 0;
 
     const handleButtonClick = () => {
         fileInputRef.current?.click();
     };
 
     return (
-        <div className="space-y-2">
-            <Label htmlFor={id}>{label}</Label>
-            <div className="flex items-center gap-2">
-                <Input
-                    id={id}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    {...register(id, { onChange: handleFileChange })}
-                    ref={fileInputRef}
-                />
-                <Button type="button" variant="outline" size="sm" onClick={handleButtonClick}>
-                    <ImageIcon className="mr-2 h-4 w-4" />
-                    Choose File
-                </Button>
-                <span className="text-xs text-muted-foreground truncate">{fileName || "No file selected."}</span>
-            </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-        </div>
+        <Controller
+            control={control}
+            name={name}
+            render={({ field: { onChange, onBlur, value, ref }, fieldState: { error } }) => (
+                <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                         <Label htmlFor={name}>{label}</Label>
+                         {hasFile ? (
+                             <Badge variant="secondary" className="border-green-500 text-green-600">Uploaded</Badge>
+                         ) : (
+                             <Badge variant="outline">Required</Badge>
+                         )}
+                    </div>
+                    <Input
+                        id={name}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        ref={fileInputRef}
+                        onBlur={onBlur}
+                        onChange={(e) => onChange(e.target.files)}
+                    />
+                    <Button type="button" variant="outline" size="sm" onClick={handleButtonClick} className="w-full">
+                        <Upload className="mr-2 h-4 w-4" />
+                        {hasFile ? 'Change file' : 'Choose file'}
+                    </Button>
+                    {hasFile && <p className="text-xs text-muted-foreground truncate">Selected: {value[0].name}</p>}
+                    {error && <p className="text-sm text-destructive">{error.message}</p>}
+                </div>
+            )}
+        />
     );
 };
 
