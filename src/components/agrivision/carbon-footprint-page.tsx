@@ -16,12 +16,12 @@ import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
 import { collection, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import type { ActivityLog, CarbonPractice, UserProfile } from '@/types';
-import { Leaf, Award, BarChart, PlusCircle, Lightbulb } from 'lucide-react';
+import { Leaf, Award, BarChart, PlusCircle, Lightbulb, Info } from 'lucide-react';
 import { format } from 'date-fns';
 import { calculateCarbonCredits, type CalculateCarbonCreditsOutput } from '@/ai/flows/calculate-carbon-credits';
 import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
-import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { practices as defaultPractices } from '@/lib/carbon-practices.json';
 
 
@@ -33,6 +33,12 @@ const activitySchema = z.object({
   notes: z.string().optional(),
 });
 type ActivityFormValues = z.infer<typeof activitySchema>;
+
+const statusExplanations = {
+  Pending: "This activity is awaiting verification by an expert or an automated system.",
+  Verified: "This activity has been verified and the carbon credits are confirmed.",
+  Rejected: "This activity was reviewed and could not be verified.",
+};
 
 export function CarbonFootprintPage() {
   const { user } = useAuth();
@@ -48,9 +54,8 @@ export function CarbonFootprintPage() {
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
   
-  // Use the local JSON data directly
   const practices: CarbonPractice[] = defaultPractices;
-  const arePracticesLoading = false; // Data is now local, so it's never loading
+  const arePracticesLoading = false;
   
   const [leaderboard, setLeaderboard] = useState<{ fullName: string, carbonCredits: number, userId: string }[]>([]);
   const [isLeaderboardLoading, setIsLeaderboardLoading] = useState(false);
@@ -135,6 +140,7 @@ export function CarbonFootprintPage() {
 
 
   return (
+    <TooltipProvider>
     <div className="container mx-auto px-4 py-8 space-y-8">
       <h1 className="text-3xl font-bold">Carbon Credit Tracker</h1>
       
@@ -202,7 +208,7 @@ export function CarbonFootprintPage() {
             {latestAdvice && (
               <Card className="bg-accent/10 border-accent">
                   <CardHeader>
-                      <CardTitle className="flex items-center gap-2 text-accent-foreground"><Lightbulb /> AI-Powered Advice</CardTitle>
+                      <CardTitle className="flex items-center gap-2 text-accent-foreground"><Lightbulb /> Your New AI-Powered Advice</CardTitle>
                   </CardHeader>
                   <CardContent>
                       <p className="text-accent-foreground/90">{latestAdvice}</p>
@@ -248,7 +254,9 @@ export function CarbonFootprintPage() {
                                 <TableHead>Date</TableHead>
                                 <TableHead>CO2 Saved (kg)</TableHead>
                                 <TableHead>Credits Earned</TableHead>
-                                <TableHead>Status</TableHead>
+                                <TableHead className="flex items-center gap-1">
+                                  Status <Info className="w-4 h-4 text-muted-foreground" />
+                                </TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -264,9 +272,20 @@ export function CarbonFootprintPage() {
                                         <TableCell>{activity.estimatedCO2SavedKg.toFixed(2)}</TableCell>
                                         <TableCell>{activity.rewardPoints}</TableCell>
                                         <TableCell>
-                                            <span className={`px-2 py-1 text-xs rounded-full ${activity.verificationStatus === 'Verified' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                                                {activity.verificationStatus}
-                                            </span>
+                                          <Tooltip>
+                                            <TooltipTrigger>
+                                              <span className={`px-2 py-1 text-xs rounded-full ${
+                                                  activity.verificationStatus === 'Verified' ? 'bg-green-100 text-green-800' 
+                                                : activity.verificationStatus === 'Rejected' ? 'bg-red-100 text-red-800'
+                                                : 'bg-yellow-100 text-yellow-800'
+                                              }`}>
+                                                  {activity.verificationStatus}
+                                              </span>
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                              <p>{statusExplanations[activity.verificationStatus]}</p>
+                                            </TooltipContent>
+                                          </Tooltip>
                                         </TableCell>
                                     </TableRow>
                                 ))
@@ -284,6 +303,7 @@ export function CarbonFootprintPage() {
         </div>
       </div>
     </div>
+    </TooltipProvider>
   );
 }
 
