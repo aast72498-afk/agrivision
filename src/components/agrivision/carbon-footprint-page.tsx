@@ -41,13 +41,15 @@ export function CarbonFootprintPage() {
 
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'profiles', 'main') : null, [user, firestore]);
   const activitiesRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'activities') : null, [user, firestore]);
-  const practicesRef = useMemoFirebase(() => firestore ? collection(firestore, 'carbonPractices') : null, [firestore]);
   
   const activitiesQuery = useMemoFirebase(() => activitiesRef ? query(activitiesRef, orderBy('date', 'desc')) : null, [activitiesRef]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
-  const { data: practices, isLoading: arePracticesLoading } = useCollection<CarbonPractice>(practicesRef);
+  
+  // Use the local JSON data directly
+  const practices: CarbonPractice[] = defaultPractices;
+  const arePracticesLoading = false; // Data is now local, so it's never loading
   
   const [leaderboard, setLeaderboard] = useState<{ fullName: string, carbonCredits: number, userId: string }[]>([]);
   const [isLeaderboardLoading, setIsLeaderboardLoading] = useState(false);
@@ -63,24 +65,6 @@ export function CarbonFootprintPage() {
         notes: ''
     }
   });
-
-  useEffect(() => {
-    // Bootstrap default practices if the collection is empty and not loading.
-    if (firestore && practices?.length === 0 && !arePracticesLoading) {
-      let practicesLoaded = 0;
-      defaultPractices.forEach(practice => {
-        const docRef = doc(firestore, 'carbonPractices', practice.id);
-        // Use setDocumentNonBlocking for each practice to align with security rules for individual document writes.
-        // This avoids a complex batch write rule.
-        setDocumentNonBlocking(docRef, practice, {});
-        practicesLoaded++;
-      });
-      if (practicesLoaded > 0) {
-        toast({ title: "Setup Complete", description: "Default carbon practices have been loaded." });
-      }
-    }
-}, [practices, arePracticesLoading, firestore, toast]);
-
 
   const onSubmit = async (data: ActivityFormValues) => {
     if (!user || !userProfile || !practices) return;
@@ -247,6 +231,31 @@ export function CarbonFootprintPage() {
                     </Table>
                 </CardContent>
             </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Activity History</CardTitle>
+                    <CardDescription>A log of your recent climate-smart activities. (Coming Soon)</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Activity</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead>CO2 Saved</TableHead>
+                                <TableHead>Credits</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow>
+                                <TableCell colSpan={4} className="h-24 text-center">
+                                    This feature is temporarily disabled.
+                                </TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
         </div>
       </div>
     </div>
@@ -279,16 +288,8 @@ const TableSkeleton = () => (
             <TableCell><Skeleton className="h-5 w-full" /></TableCell>
             <TableCell><Skeleton className="h-5 w-full" /></TableCell>
             <TableCell><Skeleton className="h-5 w-full" /></TableCell>
-            <TableCell><Skeleton className="h-5 w-full" /></TableCell>
-            <TableCell><Skeleton className="h-5 w-full" /></TableCell>
         </TableRow>
     ))
 );
-
-    
-
-    
-
-    
 
     
