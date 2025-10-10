@@ -19,10 +19,15 @@ import { Leaf, Award, BarChart, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
 import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
 import { Skeleton } from '../ui/skeleton';
+import { Textarea } from '../ui/textarea';
+import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 
 const activitySchema = z.object({
   activityName: z.string().min(1, 'Please select an activity.'),
   area: z.coerce.number().positive('Area must be a positive number.'),
+  pesticideUsed: z.string().optional(),
+  pesticideAmount: z.coerce.number().optional(),
+  notes: z.string().optional(),
 });
 type ActivityFormValues = z.infer<typeof activitySchema>;
 
@@ -39,8 +44,6 @@ export function CarbonFootprintPage() {
   const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesRef);
   const { data: practices, isLoading: arePracticesLoading } = useCollection<CarbonPractice>(practicesRef);
   
-  // For now, the leaderboard is disabled to prevent permission errors.
-  // A more robust solution would involve a separate public collection for leaderboard data.
   const [leaderboard, setLeaderboard] = useState<{ fullName: string, carbonCredits: number, userId: string }[]>([]);
   const [isLeaderboardLoading, setIsLeaderboardLoading] = useState(false);
 
@@ -63,6 +66,9 @@ export function CarbonFootprintPage() {
         activityName: data.activityName,
         area: data.area,
         practiceFactor: selectedPractice.baseFactor,
+        pesticideUsed: data.pesticideUsed,
+        pesticideAmount: data.pesticideAmount,
+        notes: data.notes,
       });
 
       const newActivity: Omit<ActivityLog, 'id'> = {
@@ -79,8 +85,19 @@ export function CarbonFootprintPage() {
       const newTotalCredits = (userProfile.carbonCredits || 0) + calculationResult.rewardPoints;
       await setDocumentNonBlocking(userProfileRef!, { carbonCredits: newTotalCredits }, { merge: true });
 
-      toast({ title: 'Success', description: `Activity logged! You've earned ${calculationResult.rewardPoints} credits.` });
-      reset();
+      toast({ 
+        title: `Success! ${calculationResult.rewardPoints} credits earned.`, 
+        description: (
+            <Alert className="mt-2 border-0 px-0">
+                <AlertTitle className="font-semibold">AI Advice:</AlertTitle>
+                <AlertDescription>
+                    {calculationResult.reductionAdvice}
+                </AlertDescription>
+            </Alert>
+        ),
+        duration: 9000,
+      });
+      reset({ activityName: '', area: 0, pesticideUsed: '', pesticideAmount: 0, notes: ''});
     } catch (error) {
       console.error('Failed to log activity:', error);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not log activity.' });
@@ -120,7 +137,7 @@ export function CarbonFootprintPage() {
         <Card className="lg:col-span-1">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><PlusCircle /> Log New Activity</CardTitle>
-                <CardDescription>Record a climate-smart activity to earn credits.</CardDescription>
+                <CardDescription>Record a climate-smart activity to earn credits and get AI-powered advice.</CardDescription>
             </CardHeader>
             <form onSubmit={handleSubmit(onSubmit)}>
                 <CardContent className="space-y-4">
@@ -144,13 +161,25 @@ export function CarbonFootprintPage() {
                     </div>
                     <div className="space-y-2">
                         <Label htmlFor="area">Area ({userProfile?.unitSystem === 'metric' ? 'Hectares' : 'Acres'})</Label>
-                        <Input id="area" type="number" {...register('area')} placeholder="e.g., 10.5" />
+                        <Input id="area" type="number" step="0.1" {...register('area')} placeholder="e.g., 10.5" />
                          {errors.area && <p className="text-sm text-destructive">{errors.area.message}</p>}
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="pesticideUsed">Pesticide Used (optional)</Label>
+                        <Input id="pesticideUsed" {...register('pesticideUsed')} placeholder="e.g., Neem Oil, Glysophate" />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="pesticideAmount">Pesticide Amount (L/kg, optional)</Label>
+                        <Input id="pesticideAmount" type="number" step="0.1" {...register('pesticideAmount')} placeholder="e.g., 2.5" />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="notes">Additional Notes (optional)</Label>
+                        <Textarea id="notes" {...register('notes')} placeholder="e.g., Applied after heavy rainfall." />
                     </div>
                 </CardContent>
                 <CardFooter>
                     <Button type="submit" disabled={isSubmitting || arePracticesLoading} className="w-full">
-                        {isSubmitting ? 'Submitting...' : 'Log Activity & Earn Credits'}
+                        {isSubmitting ? 'Submitting...' : 'Log Activity & Get Advice'}
                     </Button>
                 </CardFooter>
             </form>
@@ -250,5 +279,3 @@ const TableSkeleton = () => (
         </TableRow>
     ))
 );
-
-    
