@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from 'react';
@@ -25,8 +26,6 @@ import { practices as defaultPractices } from '@/lib/carbon-practices.json';
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '../ui/tooltip';
 import { cn } from '@/lib/utils';
 import { Badge } from '../ui/badge';
-import { Bar, ResponsiveContainer, XAxis, YAxis, Tooltip as RechartsTooltip, BarChart as RechartsBarChart } from 'recharts';
-
 
 const activitySchema = z.object({
   activityName: z.string().min(1, 'Please select an activity.'),
@@ -454,3 +453,5 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
+
+    
