@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
-import { collection, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, query, orderBy, limit } from 'firebase/firestore';
 import type { ActivityLog, CarbonPractice, UserProfile } from '@/types';
 import { Leaf, Award, BarChart, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
@@ -34,12 +34,16 @@ export function CarbonFootprintPage() {
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'profiles', 'main') : null, [user, firestore]);
   const activitiesRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'activities') : null, [user, firestore]);
   const practicesRef = useMemoFirebase(() => collection(firestore, 'carbonPractices'), [firestore]);
-  const usersRef = useMemoFirebase(() => collection(firestore, 'users'), [firestore]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesRef);
   const { data: practices, isLoading: arePracticesLoading } = useCollection<CarbonPractice>(practicesRef);
-  const { data: allUsers, isLoading: areUsersLoading } = useCollection<UserProfile>(usersRef);
+  
+  // For now, the leaderboard is disabled to prevent permission errors.
+  // A more robust solution would involve a separate public collection for leaderboard data.
+  const [leaderboard, setLeaderboard] = useState<{ fullName: string, carbonCredits: number, userId: string }[]>([]);
+  const [isLeaderboardLoading, setIsLeaderboardLoading] = useState(false);
+
 
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm<ActivityFormValues>({
     resolver: zodResolver(activitySchema),
@@ -83,15 +87,6 @@ export function CarbonFootprintPage() {
     }
   };
 
-  const leaderboard = useMemo(() => {
-    if (!allUsers) return [];
-    const usersWithProfiles = allUsers.filter(u => u.id.includes('profiles'));
-    return usersWithProfiles
-      .filter(u => u.carbonCredits && u.carbonCredits > 0)
-      .sort((a, b) => b.carbonCredits - a.carbonCredits)
-      .slice(0, 5);
-  }, [allUsers]);
-
   const carbonSavedThisMonth = useMemo(() => {
     if (!activities) return 0;
     const currentMonth = new Date().getMonth();
@@ -100,7 +95,14 @@ export function CarbonFootprintPage() {
       .reduce((sum, act) => sum + act.estimatedCO2SavedKg, 0);
   }, [activities]);
 
-  const isLoading = isProfileLoading || areActivitiesLoading || arePracticesLoading || areUsersLoading;
+  const isLoading = isProfileLoading || areActivitiesLoading || arePracticesLoading || isLeaderboardLoading;
+  
+  const userRank = useMemo(() => {
+    if (!user || leaderboard.length === 0) return 'N/A';
+    const rank = leaderboard.findIndex(u => u.userId === user.uid) + 1;
+    return rank > 0 ? `#${rank}` : 'N/A';
+  }, [leaderboard, user]);
+
 
   return (
     <div className="container mx-auto px-4 py-8 space-y-8">
@@ -110,7 +112,7 @@ export function CarbonFootprintPage() {
         <div className="grid gap-6 md:grid-cols-3">
             <StatCard title="Carbon Saved This Month" value={`${carbonSavedThisMonth.toFixed(1)} kg`} icon={Leaf} />
             <StatCard title="Total Credits Earned" value={`${(userProfile?.carbonCredits || 0).toFixed(1)}`} icon={Award} />
-            <StatCard title="Leaderboard Position" value={`#${leaderboard.findIndex(u => u.userId === user?.uid) + 1}`} icon={BarChart} />
+            <StatCard title="Leaderboard Position" value={userRank} icon={BarChart} />
         </div>
       )}
 
@@ -124,14 +126,20 @@ export function CarbonFootprintPage() {
                 <CardContent className="space-y-4">
                     <div className="space-y-2">
                         <Label>Activity Type</Label>
-                        <Select onValueChange={(value) => control.setValue('activityName', value)} disabled={arePracticesLoading}>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select a practice..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {practices?.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
+                        <Controller
+                            control={control}
+                            name="activityName"
+                            render={({ field }) => (
+                                <Select onValueChange={field.onChange} value={field.value} disabled={arePracticesLoading}>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select a practice..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {practices?.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                        />
                         {errors.activityName && <p className="text-sm text-destructive">{errors.activityName.message}</p>}
                     </div>
                     <div className="space-y-2">
@@ -182,7 +190,7 @@ export function CarbonFootprintPage() {
              <Card>
                 <CardHeader>
                     <CardTitle>District Leaderboard</CardTitle>
-                    <CardDescription>Top carbon savers in your area.</CardDescription>
+                    <CardDescription>Top carbon savers in your area. (Coming Soon)</CardDescription>
                 </CardHeader>
                 <CardContent>
                      <Table>
@@ -194,13 +202,13 @@ export function CarbonFootprintPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                             {areUsersLoading ? <TableSkeleton /> : leaderboard.length > 0 ? leaderboard.map((u, index) => (
-                                <TableRow key={u.id}>
+                             {isLeaderboardLoading ? <TableSkeleton /> : leaderboard.length > 0 ? leaderboard.map((u, index) => (
+                                <TableRow key={u.userId}>
                                     <TableCell>#{index + 1}</TableCell>
                                     <TableCell>{u.fullName}</TableCell>
                                     <TableCell>{u.carbonCredits?.toFixed(1)}</TableCell>
                                 </TableRow>
-                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">Leaderboard is empty.</TableCell></TableRow>}
+                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">Leaderboard data is not available right now.</TableCell></TableRow>}
                         </TableBody>
                     </Table>
                 </CardContent>
