@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
 import { collection, doc, serverTimestamp, query, orderBy, limit } from 'firebase/firestore';
-import { getStorage, ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import type { ActivityLog, CarbonPractice, UserProfile, LeaderboardEntry, CalculateCarbonCreditsOutput } from '@/types';
 import { Leaf, Award, BarChart, PlusCircle, Lightbulb, Image as ImageIcon, CheckCircle, XCircle, Upload, TrendingUp, Info } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
@@ -84,15 +84,19 @@ export function CarbonFootprintPage() {
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = form;
 
   const uploadImage = async (file: File, path: string): Promise<string> => {
-      const storage = getStorage();
-      const storageRef = ref(storage, path);
-      const dataUri = await fileToDataUri(file);
-      const uploadResult = await uploadString(storageRef, dataUri, 'data_url');
-      return getDownloadURL(uploadResult.ref);
+    const storage = getStorage();
+    const storageRef = ref(storage, path);
+    const dataUri = await fileToDataUri(file);
+    const blob = await (await fetch(dataUri)).blob();
+    const uploadResult = await uploadBytes(storageRef, blob);
+    return getDownloadURL(uploadResult.ref);
   };
 
   const onSubmit = async (data: ActivityFormValues) => {
-    if (!user || !userProfile || !practices) return;
+    if (!user || !userProfile || !practices) {
+      toast({ variant: 'destructive', title: 'Error', description: 'User profile not loaded.' });
+      return;
+    }
 
     const selectedPractice = practices.find(p => p.name === data.activityName);
     if (!selectedPractice) {
@@ -100,25 +104,21 @@ export function CarbonFootprintPage() {
       return;
     }
 
+    const activityPhotoFile = data.activityPhoto?.[0];
+    const cropPhotoFile = data.cropPhoto?.[0];
+    const pesticidePhotoFile = data.pesticidePhoto?.[0];
+
+    if (!activityPhotoFile || !cropPhotoFile || !pesticidePhotoFile) {
+      toast({ variant: 'destructive', title: 'Missing Images', description: 'Please upload all three required images.' });
+      return;
+    }
+
     try {
-        const activityPhotoFile = data.activityPhoto?.[0];
-        const cropPhotoFile = data.cropPhoto?.[0];
-        const pesticidePhotoFile = data.pesticidePhoto?.[0];
-        
-        if (!activityPhotoFile || !cropPhotoFile || !pesticidePhotoFile) {
-            toast({ variant: 'destructive', title: 'Missing Images', description: 'Please upload all three required images.' });
-            return;
-        }
-
-        const activityPhotoUri = await fileToDataUri(activityPhotoFile);
-        const cropPhotoUri = await fileToDataUri(cropPhotoFile);
-        const pesticidePhotoUri = await fileToDataUri(pesticidePhotoFile);
-        
-        if (!activityPhotoUri || !cropPhotoUri || !pesticidePhotoUri) {
-             toast({ variant: 'destructive', title: 'Image Processing Failed', description: 'Could not process images for analysis. Please try again.' });
-             return;
-        }
-
+      const timestamp = new Date().getTime();
+      const activityPhotoUrl = await uploadImage(activityPhotoFile, `activities/${user.uid}/${timestamp}_activity.jpg`);
+      const cropPhotoUrl = await uploadImage(cropPhotoFile, `activities/${user.uid}/${timestamp}_crop.jpg`);
+      const pesticidePhotoUrl = await uploadImage(pesticidePhotoFile, `activities/${user.uid}/${timestamp}_pesticide.jpg`);
+      
       const calculationResult = await calculateCarbonCredits({
         activityName: data.activityName,
         area: data.area,
@@ -126,24 +126,12 @@ export function CarbonFootprintPage() {
         pesticideUsed: data.pesticideUsed,
         pesticideAmount: data.pesticideAmount,
         notes: data.notes,
-        activityPhoto: activityPhotoUri,
-        cropPhoto: cropPhotoUri,
-        pesticidePhoto: pesticidePhotoUri,
+        activityPhotoUrl: activityPhotoUrl,
+        cropPhotoUrl: cropPhotoUrl,
+        pesticidePhotoUrl: pesticidePhotoUrl,
       });
-
-      setLatestAdvice(calculationResult);
-
-      const timestamp = new Date().getTime();
-      const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
-          uploadImage(activityPhotoFile, `activities/${user.uid}/${timestamp}_activity.jpg`),
-          uploadImage(cropPhotoFile, `activities/${user.uid}/${timestamp}_crop.jpg`),
-          uploadImage(pesticidePhotoFile, `activities/${user.uid}/${timestamp}_pesticide.jpg`),
-      ]);
       
-      if (!activityPhotoUrl || !cropPhotoUrl || !pesticidePhotoUrl) {
-          toast({ variant: 'destructive', title: 'Upload Incomplete', description: 'One or more images failed to upload. The activity was not logged.' });
-          return;
-      }
+      setLatestAdvice(calculationResult);
 
       const newActivity: Omit<ActivityLog, 'id'> = {
         userId: user.uid,
@@ -164,15 +152,17 @@ export function CarbonFootprintPage() {
       if (calculationResult.isApproved && calculationResult.rewardPoints > 0) {
         const newTotalCredits = (userProfile.carbonCredits || 0) + calculationResult.rewardPoints;
         if (userProfileRef) {
-            setDocumentNonBlocking(userProfileRef, { carbonCredits: newTotalCredits }, { merge: true });
+            await setDocumentNonBlocking(userProfileRef, { carbonCredits: newTotalCredits }, { merge: true });
         }
         
-        const leaderboardDocRef = doc(firestore, 'leaderboard', user.uid);
-        setDocumentNonBlocking(leaderboardDocRef, {
-            userId: user.uid,
-            fullName: userProfile.fullName,
-            carbonCredits: newTotalCredits
-        }, { merge: true });
+        if (firestore) {
+          const leaderboardDocRef = doc(firestore, 'leaderboard', user.uid);
+          await setDocumentNonBlocking(leaderboardDocRef, {
+              userId: user.uid,
+              fullName: userProfile.fullName,
+              carbonCredits: newTotalCredits
+          }, { merge: true });
+        }
       }
 
       toast({ 
@@ -181,9 +171,10 @@ export function CarbonFootprintPage() {
       });
 
       reset();
+
     } catch (error) {
       console.error('Failed to log activity:', error);
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not log activity.' });
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not log activity. Please check console for details.' });
     }
   };
 
@@ -192,7 +183,7 @@ export function CarbonFootprintPage() {
     const currentMonth = new Date().getMonth();
     return activities
       .filter(act => act.date && new Date(act.date.seconds * 1000).getMonth() === currentMonth)
-      .reduce((sum, act) => sum + act.estimatedCO2SavedKg, 0);
+      .reduce((sum, act) => sum + (act.estimatedCO2SavedKg || 0), 0);
   }, [activities]);
 
   const isLoading = isProfileLoading || areActivitiesLoading || isLeaderboardLoading;
@@ -506,7 +497,5 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
-
-    
 
     

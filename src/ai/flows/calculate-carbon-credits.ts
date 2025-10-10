@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview An AI flow to calculate carbon credits and provide reduction advice.
@@ -17,9 +18,9 @@ const CalculateCarbonCreditsInputSchema = z.object({
   pesticideUsed: z.string().optional().describe('The name of the pesticide used, if any.'),
   pesticideAmount: z.number().optional().describe('The amount of pesticide used, if applicable.'),
   notes: z.string().optional().describe("Any additional notes from the farmer about the activity."),
-  activityPhoto: z.string().optional().describe("A photo of the activity being performed, as a data URI."),
-  cropPhoto: z.string().optional().describe("A photo of the relevant crop, as a data URI."),
-  pesticidePhoto: z.string().optional().describe("A photo of the pesticide product used or a purchase receipt, as a data URI."),
+  activityPhotoUrl: z.string().url().optional().describe("A public URL to a photo of the activity being performed."),
+  cropPhotoUrl: z.string().url().optional().describe("A public URL to a photo of the relevant crop."),
+  pesticidePhotoUrl: z.string().url().optional().describe("A public URL to a photo of the pesticide product used or a purchase receipt."),
 });
 export type CalculateCarbonCreditsInput = z.infer<typeof CalculateCarbonCreditsInputSchema>;
 
@@ -66,13 +67,13 @@ Activity Details:
 - Farmer's Notes: {{{notes}}}
 
 Visual Evidence:
-- Photo of Activity: {{#if activityPhoto}}{{media url=activityPhoto}}{{else}}None provided.{{/if}}
-- Photo of Crop: {{#if cropPhoto}}{{media url=cropPhoto}}{{else}}None provided.{{/if}}
-- Photo of Pesticide/Receipt: {{#if pesticidePhoto}}{{media url=pesticidePhoto}}{{else}}None provided.{{/if}}
+- Photo of Activity: {{#if activityPhotoUrl}}{{media url=activityPhotoUrl}}{{else}}None provided.{{/if}}
+- Photo of Crop: {{#if cropPhotoUrl}}{{media url=cropPhotoUrl}}{{else}}None provided.{{/if}}
+- Photo of Pesticide/Receipt: {{#if pesticidePhotoUrl}}{{media url=pesticidePhotoUrl}}{{else}}None provided.{{/if}}
 
 Verification and Calculation Rules:
 1.  **Verification:** Analyze the images. Do they support the claimed activity? For example, if 'Reduced Tillage' is claimed, does the soil in the image look minimally disturbed? If a pesticide is mentioned, does the photo match the product or does the receipt confirm its purchase?
-2.  **Approval:** Based on your verification, set 'isApproved' to true or false. If no images are provided for required fields, you must reject the claim.
+2.  **Approval:** Based on your verification, set 'isApproved' to true or false. If required images are missing or clearly contradictory, you must reject the claim.
 3.  **CO2 Calculation:**
     *   Base CO2 Saved = 10 * area * practiceFactor.
     *   If a pesticide was used, apply a 15% penalty.
@@ -103,3 +104,5 @@ const calculateCarbonCreditsFlow = ai.defineFlow(
     return output!;
   }
 );
+
+    
