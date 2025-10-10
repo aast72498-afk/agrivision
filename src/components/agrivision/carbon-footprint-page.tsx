@@ -23,6 +23,8 @@ import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import { practices as defaultPractices } from '@/lib/carbon-practices.json';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
 
 
 const activitySchema = z.object({
@@ -67,23 +69,25 @@ export function CarbonFootprintPage() {
   useEffect(() => {
     // Bootstrap default practices if the collection is empty
     if (firestore && practices?.length === 0 && !arePracticesLoading) {
-      const bootstrapPractices = async () => {
-        try {
-          const batch = writeBatch(firestore);
-          defaultPractices.forEach(practice => {
+        const batch = writeBatch(firestore);
+        defaultPractices.forEach(practice => {
             const docRef = doc(firestore, 'carbonPractices', practice.id);
             batch.set(docRef, practice);
-          });
-          await batch.commit();
-          toast({ title: "Setup Complete", description: "Default carbon practices have been loaded." });
-        } catch (error) {
-          console.error("Error bootstrapping practices:", error);
-          toast({ variant: "destructive", title: "Setup Failed", description: "Could not load default practices." });
-        }
-      };
-      bootstrapPractices();
+        });
+        
+        batch.commit().then(() => {
+            toast({ title: "Setup Complete", description: "Default carbon practices have been loaded." });
+        }).catch(error => {
+            const permissionError = new FirestorePermissionError({
+              path: '/carbonPractices', // Path for batch write might not be specific to one doc
+              operation: 'write',
+              requestResourceData: defaultPractices,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            toast({ variant: "destructive", title: "Setup Failed", description: "Could not load default practices." });
+        });
     }
-  }, [practices, arePracticesLoading, firestore, toast]);
+}, [practices, arePracticesLoading, firestore, toast]);
 
   const onSubmit = async (data: ActivityFormValues) => {
     if (!user || !userProfile || !practices) return;
@@ -317,5 +321,7 @@ const TableSkeleton = () => (
         </TableRow>
     ))
 );
+
+    
 
     
