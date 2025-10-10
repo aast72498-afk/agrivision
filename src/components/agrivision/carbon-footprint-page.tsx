@@ -10,15 +10,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
 import { collection, doc, serverTimestamp, query, orderBy, limit } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import type { ActivityLog, CarbonPractice, UserProfile, LeaderboardEntry, CalculateCarbonCreditsOutput } from '@/types';
 import { Leaf, Award, BarChart, PlusCircle, Lightbulb, Image as ImageIcon, CheckCircle, XCircle, Upload, TrendingUp, Info } from 'lucide-react';
-import { format, formatDistanceToNow } from 'date-fns';
 import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
 import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
@@ -48,13 +46,8 @@ export function CarbonFootprintPage() {
 
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'profiles', 'main') : null, [user, firestore]);
   const activitiesRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'activities') : null, [user, firestore]);
-  const activitiesQuery = useMemoFirebase(() => activitiesRef ? query(activitiesRef, orderBy('date', 'desc'), limit(5)) : null, [activitiesRef]);
-  const leaderboardRef = useMemoFirebase(() => firestore ? collection(firestore, 'leaderboard') : null, [firestore]);
-  const leaderboardQuery = useMemoFirebase(() => leaderboardRef ? query(leaderboardRef, orderBy('carbonCredits', 'desc')) : null, [leaderboardRef]);
   
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
-  const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
-  const { data: leaderboard, isLoading: isLeaderboardLoading } = useCollection<LeaderboardEntry>(leaderboardQuery);
 
   const practices: CarbonPractice[] = defaultPractices;
   const arePracticesLoading = false;
@@ -166,37 +159,12 @@ export function CarbonFootprintPage() {
     }
   };
 
-  const carbonSavedThisMonth = useMemo(() => {
-    if (!activities) return 0;
-    const currentMonth = new Date().getMonth();
-    return activities
-      .filter(act => act.date && new Date(act.date.seconds * 1000).getMonth() === currentMonth)
-      .reduce((sum, act) => sum + (act.estimatedCO2SavedKg || 0), 0);
-  }, [activities]);
-
-  const isLoading = isProfileLoading || areActivitiesLoading || isLeaderboardLoading;
-  
-  const userRank = useMemo(() => {
-    if (!user || !leaderboard || leaderboard.length === 0) return 'N/A';
-    const rank = leaderboard.findIndex(u => u.userId === user.uid) + 1;
-    return rank > 0 ? `#${rank}` : 'Unranked';
-  }, [leaderboard, user]);
-
-
   return (
     <TooltipProvider>
         <div className="container mx-auto px-4 py-8 space-y-8">
         <h1 className="text-3xl font-bold">Carbon Credit Tracker</h1>
-        
-        {isLoading ? <DashboardSkeleton /> : (
-            <div className="grid gap-6 md:grid-cols-3">
-                <StatCard title="Carbon Saved This Month" value={`${carbonSavedThisMonth.toFixed(1)} kg`} icon={Leaf} />
-                <StatCard title="Total Credits Earned" value={`${(userProfile?.carbonCredits || 0).toFixed(1)}`} icon={Award} />
-                <StatCard title="Leaderboard Position" value={userRank} icon={BarChart} />
-            </div>
-        )}
 
-        <div className="grid lg:grid-cols-3 gap-8 items-start">
+        <div className="grid lg:grid-cols-2 gap-8 items-start">
             <div className="lg:col-span-1 space-y-8">
                 <Card>
                     <CardHeader>
@@ -255,7 +223,7 @@ export function CarbonFootprintPage() {
                 </Card>
             </div>
             
-            <div className="lg:col-span-2 space-y-8">
+            <div className="lg:col-span-1 space-y-8">
                 {latestAdvice && (
                 <Card className={cn("border-2", latestAdvice.isApproved ? "border-green-500 bg-green-50 dark:bg-green-900/20" : "border-red-500 bg-red-50 dark:bg-red-900/20")}>
                     <CardHeader>
@@ -279,100 +247,6 @@ export function CarbonFootprintPage() {
                     </CardContent>
                 </Card>
                 )}
-                
-                <div className="grid md:grid-cols-2 gap-8">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>District Leaderboard</CardTitle>
-                            <CardDescription>Top carbon savers in your area.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Rank</TableHead>
-                                        <TableHead>Farmer</TableHead>
-                                        <TableHead className="text-right">Credits</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {isLeaderboardLoading ? (
-                                        <TableSkeleton rows={4} cols={3}/> 
-                                    ) : leaderboard && leaderboard.length > 0 ? (
-                                        leaderboard.map((u, index) => (
-                                            <TableRow key={u.userId} className={cn(u.userId === user?.uid && 'bg-accent/50')}>
-                                                <TableCell className="font-bold">#{index + 1}</TableCell>
-                                                <TableCell>{u.fullName} {u.userId === user?.uid && '(You)'}</TableCell>
-                                                <TableCell className="text-right">{u.carbonCredits?.toFixed(1)}</TableCell>
-                                            </TableRow>
-                                        )) 
-                                    ) : (
-                                        <TableRow>
-                                            <TableCell colSpan={3} className="text-center h-24">
-                                                Leaderboard data is not available yet.
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Recent Activity History</CardTitle>
-                            <CardDescription>A log of your latest climate-smart activities.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Activity</TableHead>
-                                        <TableHead>Date</TableHead>
-                                        <TableHead>Status</TableHead>
-                                        <TableHead className="text-right">Credits</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {areActivitiesLoading ? (
-                                        <TableSkeleton rows={3} cols={4} />
-                                    ) : activities && activities.length > 0 ? (
-                                        activities.map(activity => (
-                                            <TableRow key={activity.id}>
-                                                <TableCell className="font-medium">{activity.activityName}</TableCell>
-                                                <TableCell>{activity.date ? formatDistanceToNow(new Date(activity.date.seconds * 1000), { addSuffix: true }) : 'N/A'}</TableCell>
-                                                <TableCell>
-                                                    <Tooltip>
-                                                        <TooltipTrigger>
-                                                            <span className={cn('px-2 py-1 text-xs font-semibold rounded-full', {
-                                                                'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300': activity.verificationStatus === 'Pending',
-                                                                'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300': activity.verificationStatus === 'Verified',
-                                                                'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300': activity.verificationStatus === 'Rejected',
-                                                            })}>
-                                                                {activity.verificationStatus}
-                                                            </span>
-                                                        </TooltipTrigger>
-                                                        <TooltipContent>
-                                                            {activity.verificationStatus === 'Pending' && <p>This activity is awaiting verification.</p>}
-                                                            {activity.verificationStatus === 'Verified' && <p>This activity has been verified by our system.</p>}
-                                                            {activity.verificationStatus === 'Rejected' && <p>This activity was rejected during verification.</p>}
-                                                        </TooltipContent>
-                                                    </Tooltip>
-                                                </TableCell>
-                                                <TableCell className="text-right">{activity.rewardPoints}</TableCell>
-                                            </TableRow>
-                                        ))
-                                    ) : (
-                                        <TableRow>
-                                            <TableCell colSpan={4} className="h-24 text-center">
-                                                You haven't logged any activities yet.
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
-                </div>
             </div>
         </div>
         </div>
@@ -423,35 +297,4 @@ const ImageUploadField = ({ name, control, label }: { name: keyof ActivityFormVa
         />
     );
 };
-
-const StatCard = ({ title, value, icon: Icon }: { title: string, value: string, icon: React.ElementType }) => (
-    <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">{title}</CardTitle>
-            <Icon className="h-5 w-5 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-            <div className="text-2xl font-bold">{value}</div>
-        </CardContent>
-    </Card>
-);
-
-const DashboardSkeleton = () => (
-    <div className="grid gap-6 md:grid-cols-3">
-        {[...Array(3)].map((_, i) => (
-             <Card key={i}><CardHeader><Skeleton className="h-5 w-3/4" /></CardHeader><CardContent><Skeleton className="h-8 w-1/2" /></CardContent></Card>
-        ))}
-    </div>
-);
-
-const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number }) => (
-    [...Array(rows)].map((_, i) => (
-        <TableRow key={i}>
-            {[...Array(cols)].map((_, j) => (
-                <TableCell key={j}><Skeleton className="h-5 w-full" /></TableCell>
-            ))}
-        </TableRow>
-    ))
-);
-
     
