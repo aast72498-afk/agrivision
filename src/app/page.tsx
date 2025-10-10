@@ -6,7 +6,6 @@ import { HomePage } from '@/components/agrivision/home-page';
 import { DashboardPage } from '@/components/agrivision/dashboard-page';
 import { ScanCropPage } from '@/components/agrivision/scan-crop-page';
 import { ProfilePage } from '@/components/agrivision/profile-page';
-import { PlaceholderPage } from '@/components/agrivision/placeholder-page';
 import { CarbonFootprintPage } from '@/components/agrivision/carbon-footprint-page';
 import { Footer } from '@/components/agrivision/footer';
 import { AuthDialog } from '@/components/agrivision/auth-dialog';
@@ -57,8 +56,6 @@ export default function Home() {
         return <ExpertsPage />;
       case 'carbon':
         return user? <CarbonFootprintPage /> : <HomePage setActiveView={handleNavigate} />;
-      case 'leaderboard':
-        return <PlaceholderPage view={activeView} />;
       default:
         return <HomePage setActiveView={handleNavigate} />;
     }
