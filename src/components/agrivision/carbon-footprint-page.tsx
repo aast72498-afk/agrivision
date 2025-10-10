@@ -223,36 +223,6 @@ export function CarbonFootprintPage() {
         <div className="lg:col-span-2 space-y-8">
             <Card>
                 <CardHeader>
-                    <CardTitle>Activity History</CardTitle>
-                    <CardDescription>Your recent climate-smart activities.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Activity</TableHead>
-                                <TableHead>Date</TableHead>
-                                <TableHead>CO₂ Saved (kg)</TableHead>
-                                <TableHead>Credits</TableHead>
-                                <TableHead>Status</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {areActivitiesLoading ? <TableSkeleton /> : activities && activities.length > 0 ? activities.map(act => (
-                                <TableRow key={act.id}>
-                                    <TableCell>{act.activityName}</TableCell>
-                                    <TableCell>{act.date ? format(new Date(act.date.seconds * 1000), 'PPP') : 'N/A'}</TableCell>
-                                    <TableCell>{act.estimatedCO2SavedKg.toFixed(2)}</TableCell>
-                                    <TableCell>{act.rewardPoints}</TableCell>
-                                    <TableCell>{act.verificationStatus}</TableCell>
-                                </TableRow>
-                            )) : <TableRow><TableCell colSpan={5} className="text-center h-24">No activities logged yet.</TableCell></TableRow>}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-             <Card>
-                <CardHeader>
                     <CardTitle>District Leaderboard</CardTitle>
                     <CardDescription>Top carbon savers in your area. (Coming Soon)</CardDescription>
                 </CardHeader>
@@ -314,6 +284,8 @@ const TableSkeleton = () => (
         </TableRow>
     ))
 );
+
+    
 
     
 
