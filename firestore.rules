@@ -1,18 +1,25 @@
 /**
- * @fileoverview Firestore Security Rules for AgriVision Platform
+ * @fileoverview Firestore Security Rules for AgriVision platform.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for personal data and provides public read access to shared data.
+ * This ruleset enforces a strict user-ownership model for user-generated content and provides public read access to shared resources.
  *
  * Data Structure:
- * - User-specific data (profiles, scans, crops, activities) are stored in subcollections under `/users/{userId}`.
- * - Public data (expert profiles, carbon practices) are stored in top-level collections.
+ * - User-specific data (profiles, scans, crops, activities) is nested under /users/{userId}.
+ * - Expert profiles are stored in a top-level /experts/{expertId} collection, where expertId matches the user's UID.
+ * - Carbon practices are stored in a top-level /carbonPractices/{practiceId} collection.
  *
  * Key Security Decisions:
- * - Users can only access data under their own user ID.
- * - Listing of user activity logs is allowed only for the owner.
- * - Expert profiles and carbon practices are publicly readable.
- * - The rules explicitly deny unauthorized access to any data.
+ * - User-owned data is accessible only to the authenticated user.
+ * - Expert profiles are publicly readable.
+ * - Carbon practices are publicly readable but writable only by a privileged process (currently not implemented).
+ * - Listing user profiles and activity logs is disallowed for privacy.
+ *
+ * Denormalization for Authorization:
+ * - The 'userId' field within documents nested under /users/{userId} is used to validate ownership, ensuring path consistency.
+ *
+ * Structural Segregation:
+ * - User-specific data is separated from public data using distinct collection hierarchies.
  */
 rules_version = '2';
 service cloud.firestore {
@@ -20,121 +27,121 @@ service cloud.firestore {
 
     /**
      * @description Checks if the request is authenticated.
+     * @returns {boolean} True if the request is authenticated, false otherwise.
      */
     function isSignedIn() {
       return request.auth != null;
     }
 
     /**
-     * @description Checks if the requested user ID matches the authenticated user's ID.
+     * @description Checks if the request is made by the owner of the document.
+     * @param {string} userId - The user ID to compare against the request's authentication UID.
+     * @returns {boolean} True if the request is made by the owner, false otherwise.
      */
     function isOwner(userId) {
-      return request.auth.uid == userId;
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     /**
-     * @description Checks if the user is the owner and the resource exists.
+     * @description Checks if the request is made by the owner of an existing document.
+     * @param {string} userId - The user ID to compare against the document's userId.
+     * @returns {boolean} True if the request is made by the owner and the document exists, false otherwise.
      */
     function isExistingOwner(userId) {
       return isOwner(userId) && resource != null;
     }
 
     /**
-     * @description Defines access rules for user profiles.
+     * @description Enforces user-ownership for profiles stored under /users/{userId}/profiles/main.
      * @path /users/{userId}/profiles/main
-     * @allow (create) User with UID 'user123' creates their profile at /users/user123/profiles/main
-     * @deny (create) User with UID 'user123' tries to create a profile at /users/user456/profiles/main
-     * @allow (get) User with UID 'user123' reads their profile at /users/user123/profiles/main
-     * @deny (get) User with UID 'user123' tries to read profile at /users/user456/profiles/main
-     * @principle Enforces document ownership for writes, restricts access to a user's own data tree, validates relational integrity between documents.
+     * @allow (create) User with UID 'user123' creates a profile with userId 'user123'.
+     * @deny (create) User with UID 'user123' creates a profile with userId 'user456'.
+     * @deny (update) User attempts to update another user's profile.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId}/profiles/main {
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
-      allow get: if isSignedIn() && isOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(userId);
-      allow list: if false;
     }
 
     /**
-     * @description Defines access rules for expert profiles.
+     * @description Enforces public read access for expert profiles, stored under /experts/{expertId}.
      * @path /experts/{expertId}
-     * @allow (get) Any user can read an expert profile.
-     * @allow (list) Any user can list all expert profiles.
-     * @allow (create) An expert can create their own profile with matching ID.
-     * @deny (create) A user tries to create an expert profile with a mismatched ID.
-     * @deny (update) A non-owner tries to update an expert profile.
-     * @principle Public read access with owner-only writes, enforces document ownership for writes.
+     * @allow (get) Any user can read an expert's profile.
+     * @deny (create) No one can create expert profiles through the client.
+     * @deny (update) No one can update expert profiles through the client.
+     * @principle Allows public read access while restricting write access.
      */
     match /experts/{expertId} {
-      allow get, list: if true;
-      allow create: if isSignedIn() && request.auth.uid == expertId && request.resource.data.userId == expertId;
-      allow update: if isExistingOwner(expertId) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(expertId);
+      allow get: if true;
+      allow list: if false;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     /**
-     * @description Defines access rules for scan history entries.
+     * @description Enforces user-ownership for scan history entries stored under /users/{userId}/scans/{scanId}.
      * @path /users/{userId}/scans/{scanId}
-     * @allow (create) User with UID 'user123' creates a scan history entry under their ID.
-     * @deny (create) User with UID 'user123' creates a scan history entry under another user's ID.
-     * @allow (get) User with UID 'user123' reads their scan history entry.
-     * @deny (get) User with UID 'user123' tries to read a scan history entry under another user's ID.
-     * @principle Enforces document ownership for writes, restricts access to a user's own data tree.
+     * @allow (create) User with UID 'user123' creates a scan entry with userId 'user123'.
+     * @deny (create) User with UID 'user123' creates a scan entry with userId 'user456'.
+     * @deny (update) User attempts to update another user's scan entry.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId}/scans/{scanId} {
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
-      allow get: if isSignedIn() && isOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(userId);
-      allow list: if isOwner(userId);
     }
 
     /**
-     * @description Defines access rules for crop data.
+     * @description Enforces user-ownership for crop data stored under /users/{userId}/crops/{cropId}.
      * @path /users/{userId}/crops/{cropId}
-     * @allow (create) User creates a crop entry under their ID.
-     * @deny (create) User tries to create a crop entry under another user's ID.
-     * @allow (get) User reads their crop entry.
-     * @deny (get) User tries to read a crop entry under another user's ID.
-     * @principle Enforces document ownership for writes, restricts access to a user's own data tree.
+     * @allow (create) User with UID 'user123' creates a crop entry with userId 'user123'.
+     * @deny (create) User with UID 'user123' creates a crop entry with userId 'user456'.
+     * @deny (update) User attempts to update another user's crop entry.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId}/crops/{cropId} {
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
-      allow get: if isSignedIn() && isOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(userId);
-      allow list: if isOwner(userId);
     }
 
     /**
-     * @description Defines access rules for activity logs.
+     * @description Enforces user-ownership for activity logs stored under /users/{userId}/activities/{activityId}.
      * @path /users/{userId}/activities/{activityId}
-     * @allow (create) User creates an activity log under their ID.
-     * @deny (create) User tries to create an activity log under another user's ID.
-     * @allow (get) User reads their activity log.
-     * @deny (get) User tries to read an activity log under another user's ID.
-     * @principle Enforces document ownership for writes, restricts access to a user's own data tree.
+     * @allow (create) User with UID 'user123' creates an activity log with userId 'user123'.
+     * @deny (create) User with UID 'user123' creates an activity log with userId 'user456'.
+     * @deny (update) User attempts to update another user's activity log.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId}/activities/{activityId} {
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
-      allow get: if isSignedIn() && isOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(userId);
-      allow list: if isOwner(userId);
     }
 
     /**
-     * @description Defines access rules for carbon practices.
+     * @description Allows public read access for carbon practice configurations, stored under /carbonPractices/{practiceId}.
      * @path /carbonPractices/{practiceId}
-     * @allow (get) Any user can read a carbon practice.
-     * @allow (list) Any user can list carbon practices.
-     * @deny (create) No users are allowed to create carbon practices.
-     * @deny (update) No users are allowed to update carbon practices.
-     * @principle Public read access, restricts writes to authorized roles (none in this case).
+     * @allow (get) Any user can read carbon practice data.
+     * @deny (create) No one can create carbon practices through the client.
+     * @deny (update) No one can update carbon practices through the client.
+     * @principle Allows public read access while restricting write access.
      */
     match /carbonPractices/{practiceId} {
-      allow get, list: if true;
+      allow get: if true;
+      allow list: if true;
       allow create: if false;
       allow update: if false;
       allow delete: if false;
