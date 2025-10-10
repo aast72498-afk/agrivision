@@ -36,9 +36,10 @@ export type ScanResult = {
   id: string;
   userId: string;
   timestamp: Timestamp;
-  scanType: 'crop' | 'soil';
+  cropName: string;
+  diagnosis: string;
+  advice: string;
   imageThumbnail: string;
-  results: AnalyzeCropImageAndProvideAdviceOutput | AnalyzeSandImageAndProvideAdviceOutput;
 };
 
 export type AnalyzeCropImageAndProvideAdviceOutput = {
