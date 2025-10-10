@@ -11,11 +11,11 @@ import { analyzeSandImageAndProvideAdvice } from '@/ai/flows/analyze-sand-image-
 import { storeAIScanResults } from '@/ai/flows/store-ai-scan-results';
 import { useAuth } from '@/hooks/use-auth';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Upload, List, Sparkles, AlertTriangle, Leaf, Info, Image as ImageIcon, Camera, VideoOff, Percent, Droplets, FlaskConical } from 'lucide-react';
+import { Upload, List, Sparkles, AlertTriangle, Leaf, Info, Image as ImageIcon, Camera, VideoOff, Percent, Droplets, FlaskConical, TestTube2, Sprout } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
-import type { AnalyzeCropImageAndProvideAdviceOutput, AnalyzeSandImageAndProvideAdviceOutput, ScanResult } from '@/types';
+import type { AnalyzeCropImageAndProvideAdviceOutput, AnalyzeSandImageAndProvideAdviceOutput, ScanHistory } from '@/types';
 import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection, serverTimestamp } from 'firebase/firestore';
+import { collection, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Progress } from '../ui/progress';
@@ -59,7 +59,7 @@ export function ScanCropPage() {
   const [cropAnalysisResult, setCropAnalysisResult] = useState<AnalyzeCropImageAndProvideAdviceOutput | null>(null);
   const [sandAnalysisResult, setSandAnalysisResult] = useState<AnalyzeSandImageAndProvideAdviceOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'crop' | 'sand'>('crop');
+  const [activeTab, setActiveTab] = useState<'crop' | 'soil'>('crop');
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState(true);
 
@@ -75,8 +75,10 @@ export function ScanCropPage() {
     if (!user || !firestore) return null;
     return collection(firestore, `users/${user.uid}/scans`);
   }, [user, firestore]);
+  
+  const scanHistoryQuery = useMemoFirebase(() => scanHistoryRef ? query(scanHistoryRef, orderBy('timestamp', 'desc')) : null, [scanHistoryRef]);
 
-  const { data: scanHistory, isLoading: isHistoryLoading } = useCollection<ScanResult>(scanHistoryRef);
+  const { data: scanHistory, isLoading: isHistoryLoading } = useCollection<ScanHistory>(scanHistoryQuery);
 
   const stopCamera = () => {
     if (videoRef.current && videoRef.current.srcObject) {
@@ -117,7 +119,7 @@ export function ScanCropPage() {
   };
 
   const handleTabChange = (value: string) => {
-      setActiveTab(value as 'crop' | 'sand');
+      setActiveTab(value as 'crop' | 'soil');
       setPreview(null);
       setCropAnalysisResult(null);
       setSandAnalysisResult(null);
@@ -173,21 +175,20 @@ export function ScanCropPage() {
 
     try {
         const resizedImage = await resizeImageFromDataUri(preview, 800);
+        const thumbnail = await resizeImageFromDataUri(resizedImage, 200);
+
         if (activeTab === 'crop') {
             const result = await analyzeCropImageAndProvideAdvice({ photoDataUri: resizedImage });
             setCropAnalysisResult(result);
             toast({ title: 'Crop Analysis Complete', description: 'AI diagnosis and advice are ready.' });
       
             if(user && scanHistoryRef) {
-              const thumbnail = await resizeImageFromDataUri(resizedImage, 200);
-      
               const scanData = await storeAIScanResults({
                 userId: user.uid,
+                scanType: 'crop',
                 timestamp: new Date().toISOString(),
-                cropName: result.cropName,
-                diagnosis: result.diagnosis,
-                advice: result.advice,
                 imageThumbnail: thumbnail,
+                results: result
               });
 
               addDocumentNonBlocking(scanHistoryRef, {
@@ -198,7 +199,22 @@ export function ScanCropPage() {
         } else {
             const result = await analyzeSandImageAndProvideAdvice({ photoDataUri: resizedImage });
             setSandAnalysisResult(result);
-            toast({ title: 'Sand Analysis Complete', description: 'AI recommendations are ready.' });
+            toast({ title: 'Soil Analysis Complete', description: 'AI recommendations are ready.' });
+
+             if(user && scanHistoryRef) {
+              const scanData = await storeAIScanResults({
+                userId: user.uid,
+                scanType: 'soil',
+                timestamp: new Date().toISOString(),
+                imageThumbnail: thumbnail,
+                results: result,
+              });
+
+              addDocumentNonBlocking(scanHistoryRef, {
+                ...scanData,
+                timestamp: serverTimestamp(),
+              });
+            }
         }
 
     } catch (error) {
@@ -234,7 +250,7 @@ export function ScanCropPage() {
         )}
         {sandAnalysisResult && (
             <>
-                <InfoBlock title="Capacity to Grow" content={sandAnalysisResult.capacityToGrow} icon={Leaf} />
+                <InfoBlock title="Capacity to Grow" content={sandAnalysisResult.capacityToGrow} icon={Sprout} />
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                       <h3 className="font-semibold text-lg flex items-center gap-2 text-primary">
@@ -284,12 +300,12 @@ export function ScanCropPage() {
     <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
         <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="crop">Scan Crop</TabsTrigger>
-            <TabsTrigger value="sand">Scan Soil</TabsTrigger>
+            <TabsTrigger value="soil">Scan Soil</TabsTrigger>
         </TabsList>
         <TabsContent value="crop">
             <ScanInterface />
         </TabsContent>
-        <TabsContent value="sand">
+        <TabsContent value="soil">
             <ScanInterface />
         </TabsContent>
     </Tabs>
@@ -383,7 +399,7 @@ export function ScanCropPage() {
     <Card>
       <CardHeader>
         <CardTitle>Scan History</CardTitle>
-        <CardDescription>A log of all your previous crop scans.</CardDescription>
+        <CardDescription>A log of all your previous crop and soil scans.</CardDescription>
       </CardHeader>
       <CardContent>
         {isHistoryLoading ? (
@@ -394,18 +410,31 @@ export function ScanCropPage() {
           </div>
         ) : scanHistory && scanHistory.length > 0 ? (
           <ul className="space-y-4">
-            {scanHistory.map(scan => (
-              <li key={scan.id} className="flex items-center gap-4 p-3 border rounded-lg hover:bg-muted/50">
-                <Image src={scan.imageThumbnail} alt={scan.cropName} width={64} height={64} className="rounded-md object-cover"/>
-                <div className="flex-grow">
-                  <p className="font-semibold">{scan.cropName}</p>
-                  <p className="text-sm text-muted-foreground">{scan.diagnosis}</p>
-                </div>
-                <div className="text-sm text-muted-foreground text-right">
-                  {scan.timestamp ? formatDistanceToNow(new Date(scan.timestamp.seconds * 1000), { addSuffix: true }) : ''}
-                </div>
-              </li>
-            ))}
+            {scanHistory.map(scan => {
+              const isCropScan = scan.scanType === 'crop';
+              const results = scan.results as any;
+              const title = isCropScan ? results.cropName : 'Soil Analysis';
+              const description = isCropScan ? results.diagnosis : `Nutrient Level: ${results.nutrientLevel}%`;
+
+              return (
+                <li key={scan.id} className="flex items-center gap-4 p-3 border rounded-lg hover:bg-muted/50">
+                  {scan.imageThumbnail ? (
+                     <Image src={scan.imageThumbnail} alt={title} width={64} height={64} className="rounded-md object-cover"/>
+                  ) : (
+                    <div className="w-16 h-16 rounded-md bg-muted flex items-center justify-center">
+                        {isCropScan ? <Leaf className="w-8 h-8 text-muted-foreground" /> : <TestTube2 className="w-8 h-8 text-muted-foreground" />}
+                    </div>
+                  )}
+                  <div className="flex-grow">
+                    <p className="font-semibold">{title}</p>
+                    <p className="text-sm text-muted-foreground truncate">{description}</p>
+                  </div>
+                  <div className="text-sm text-muted-foreground text-right">
+                    {scan.timestamp ? formatDistanceToNow(new Date(scan.timestamp.seconds * 1000), { addSuffix: true }) : ''}
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         ) : (
           <div className="text-center text-muted-foreground py-12">

@@ -14,14 +14,13 @@ import {z} from 'genkit';
 const StoreAIScanResultsInputSchema = z.object({
   userId: z.string().describe('The ID of the user performing the scan.'),
   timestamp: z.string().describe('The timestamp of the scan.'),
-  cropName: z.string().describe('The name of the crop being scanned.'),
-  diagnosis: z.string().describe('The diagnosis of the crop.'),
-  advice: z.string().describe('The advice from the AI model.'),
+  scanType: z.enum(['crop', 'soil']).describe('The type of scan performed.'),
   imageThumbnail: z
     .string()
     .describe(
       "A thumbnail of the image used for the scan, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
     ),
+   results: z.any().describe('A flexible object to store the results of the scan, which varies by scanType.'),
 });
 
 export type StoreAIScanResultsInput = z.infer<typeof StoreAIScanResultsInputSchema>;

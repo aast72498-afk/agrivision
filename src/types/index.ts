@@ -32,14 +32,13 @@ export type ExpertProfile = {
   rating: number;
 };
 
-export type ScanResult = {
+export type ScanHistory = {
   id: string;
   userId: string;
   timestamp: Timestamp;
-  cropName: string;
-  diagnosis: string;
-  advice: string;
+  scanType: 'crop' | 'soil';
   imageThumbnail: string;
+  results: AnalyzeCropImageAndProvideAdviceOutput | AnalyzeSandImageAndProvideAdviceOutput;
 };
 
 export type AnalyzeCropImageAndProvideAdviceOutput = {
