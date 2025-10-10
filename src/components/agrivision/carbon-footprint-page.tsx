@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from 'react';
@@ -52,7 +51,7 @@ export function CarbonFootprintPage() {
   const activitiesRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'activities') : null, [user, firestore]);
   const activitiesQuery = useMemoFirebase(() => activitiesRef ? query(activitiesRef, orderBy('date', 'desc'), limit(5)) : null, [activitiesRef]);
   const leaderboardRef = useMemoFirebase(() => firestore ? collection(firestore, 'leaderboard') : null, [firestore]);
-  const leaderboardQuery = useMemoFirebase(() => leaderboardRef ? query(leaderboardRef, orderBy('carbonCredits', 'desc'), limit(5)) : null, [leaderboardRef]);
+  const leaderboardQuery = useMemoFirebase(() => leaderboardRef ? query(leaderboardRef, orderBy('carbonCredits', 'desc')) : null, [leaderboardRef]);
   
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
@@ -455,5 +454,3 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
-
-    

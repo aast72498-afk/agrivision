@@ -33,11 +33,12 @@ const solutions = [
 ];
 
 const features = [
-    { icon: Thermometer, title: "home.features.weather.title", description: "home.features.weather.description" },
-    { icon: Scan, title: "home.features.cropScan.title", description: "home.features.cropScan.description" },
-    { icon: FlaskConical, title: "home.features.sandScan.title", description: "home.features.sandScan.description" },
-    { icon: Briefcase, title: "home.features.expert.title", description: "home.features.expert.description" },
-    { icon: Newspaper, title: "home.features.alerts.title", description: "home.features.alerts.description" },
+    { icon: Thermometer, title: "home.features.weather.title", description: "home.features.weather.description", view: "weather" as ViewType },
+    { icon: Scan, title: "home.features.cropScan.title", description: "home.features.cropScan.description", view: "scan" as ViewType },
+    { icon: FlaskConical, title: "home.features.sandScan.title", description: "home.features.sandScan.description", view: "scan" as ViewType },
+    { icon: Footprints, title: "Carbon Footprint", description: "Track and manage your farm's carbon credits.", view: "carbon" as ViewType },
+    { icon: Briefcase, title: "home.features.expert.title", description: "home.features.expert.description", view: "experts" as ViewType },
+    { icon: Newspaper, title: "home.features.alerts.title", description: "home.features.alerts.description", view: "weather" as ViewType },
 ];
 
 export function HomePage({ setActiveView }: HomePageProps) {
@@ -156,7 +157,7 @@ export function HomePage({ setActiveView }: HomePageProps) {
           <p className="mt-2 max-w-2xl mx-auto text-muted-foreground">{t('home.features.subtitle')}</p>
           <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
             {features.map((feature) => (
-              <Card key={feature.title} className="text-left hover:shadow-lg transition-shadow">
+              <Card key={feature.title} className="text-left hover:shadow-lg transition-shadow cursor-pointer" onClick={() => setActiveView(feature.view)}>
                 <CardContent className="p-6">
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">

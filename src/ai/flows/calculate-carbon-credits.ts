@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview An AI flow to calculate carbon credits and provide reduction advice.
@@ -104,5 +103,3 @@ const calculateCarbonCreditsFlow = ai.defineFlow(
     return output!;
   }
 );
-
-    

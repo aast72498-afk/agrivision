@@ -1,4 +1,3 @@
-
 {
   "practices": [
     { "id": "reduced_tillage", "name": "Reduced Tillage", "baseFactor": 1.2, "unit": "kg_co2_per_acre" },
