@@ -35,9 +35,9 @@ const activitySchema = z.object({
   pesticideUsed: z.string().optional(),
   pesticideAmount: z.coerce.number().optional(),
   notes: z.string().optional(),
-  activityPhoto: z.any().refine(files => files instanceof FileList && files.length === 1, 'Activity photo is required.'),
-  cropPhoto: z.any().refine(files => files instanceof FileList && files.length === 1, 'Crop photo is required.'),
-  pesticidePhoto: z.any().refine(files => files instanceof FileList && files.length === 1, 'Pesticide photo or receipt is required.'),
+  activityPhoto: z.any().refine(files => files?.[0], 'Activity photo is required.'),
+  cropPhoto: z.any().refine(files => files?.[0], 'Crop photo is required.'),
+  pesticidePhoto: z.any().refine(files => files?.[0], 'Pesticide photo or receipt is required.'),
 });
 
 type ActivityFormValues = z.infer<typeof activitySchema>;
@@ -506,5 +506,7 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
+
+    
 
     
