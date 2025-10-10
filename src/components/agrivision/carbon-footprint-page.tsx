@@ -42,15 +42,6 @@ const activitySchema = z.object({
 
 type ActivityFormValues = z.infer<typeof activitySchema>;
 
-const fileToDataUri = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-    });
-};
-
 export function CarbonFootprintPage() {
   const { user } = useAuth();
   const firestore = useFirestore();
@@ -84,11 +75,10 @@ export function CarbonFootprintPage() {
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = form;
 
   const uploadImage = async (file: File, path: string): Promise<string> => {
+    if (!file) return '';
     const storage = getStorage();
     const storageRef = ref(storage, path);
-    const dataUri = await fileToDataUri(file);
-    const blob = await (await fetch(dataUri)).blob();
-    const uploadResult = await uploadBytes(storageRef, blob);
+    const uploadResult = await uploadBytes(storageRef, file);
     return getDownloadURL(uploadResult.ref);
   };
 
@@ -194,14 +184,6 @@ export function CarbonFootprintPage() {
     return rank > 0 ? `#${rank}` : 'Unranked';
   }, [leaderboard, user]);
 
-  const recentSavingsData = useMemo(() => {
-    if (!activities) return [];
-    return activities.map(act => ({
-      name: act.activityName.split(' ')[0],
-      savings: act.estimatedCO2SavedKg,
-    })).reverse();
-  }, [activities]);
-
 
   return (
     <TooltipProvider>
@@ -299,30 +281,6 @@ export function CarbonFootprintPage() {
                     </CardContent>
                 </Card>
                 )}
-                
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Recent CO₂ Savings</CardTitle>
-                        <CardDescription>A look at the savings from your last 5 activities.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="h-64">
-                         <ResponsiveContainer width="100%" height="100%">
-                            <RechartsBarChart data={recentSavingsData}>
-                                <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                                <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value} kg`} />
-                                <RechartsTooltip 
-                                    contentStyle={{ 
-                                        backgroundColor: 'hsl(var(--background))', 
-                                        border: '1px solid hsl(var(--border))',
-                                        borderRadius: 'var(--radius)',
-                                    }}
-                                    cursor={{fill: 'hsl(var(--muted))'}}
-                                />
-                                <Bar dataKey="savings" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                            </RechartsBarChart>
-                        </ResponsiveContainer>
-                    </CardContent>
-                </Card>
                 
                 <div className="grid md:grid-cols-2 gap-8">
                     <Card>
