@@ -8,7 +8,6 @@ interface PlaceholderPageProps {
 }
 
 const pageTitles: Record<string, string> = {
-  carbon: 'Carbon Footprint Calculator',
   leaderboard: 'Farmer Leaderboard',
   weather: 'Weather & News',
 };

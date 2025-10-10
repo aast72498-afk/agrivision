@@ -13,6 +13,9 @@ export type UserProfile = {
   smsNotificationsEnabled: boolean;
   emailNotificationsEnabled: boolean;
   pushNotificationsEnabled: boolean;
+  farmingPractices?: string[];
+  carbonCredits?: number;
+  lastUpdated?: string;
 };
 
 export type ExpertProfile = {
@@ -33,10 +36,9 @@ export type ScanResult = {
   id: string;
   userId: string;
   timestamp: Timestamp;
-  cropName: string;
-  diagnosis: string;
-  advice: string;
+  scanType: 'crop' | 'soil';
   imageThumbnail: string;
+  results: AnalyzeCropImageAndProvideAdviceOutput | AnalyzeSandImageAndProvideAdviceOutput;
 };
 
 export type AnalyzeCropImageAndProvideAdviceOutput = {
@@ -67,6 +69,23 @@ export type Crop = {
   areaPlanted: number;
   status: 'Planted' | 'Growing' | 'Flowering' | 'Harvesting' | 'Fallow';
   expectedYield?: number;
+};
+
+export type ActivityLog = {
+    id: string;
+    userId: string;
+    activityName: string;
+    date: Timestamp;
+    estimatedCO2SavedKg: number;
+    verificationStatus: 'Pending' | 'Verified' | 'Rejected';
+    rewardPoints: number;
+};
+
+export type CarbonPractice = {
+    id: string;
+    name: string;
+    baseFactor: number;
+    unit: string;
 };
 
 export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'carbon' | 'leaderboard' | 'weather' | 'crops' | 'registerExpert' | 'experts';

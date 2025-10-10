@@ -2,7 +2,7 @@
   "nav": {
     "home": "Home",
     "dashboard": "Dashboard",
-    "scan": "Scan Crop & Sand (Analyze Risk)",
+    "scan": "Scan Crop & Soil (Analyze Risk)",
     "experts": "Find Experts",
     "carbon": "Carbon Footprint",
     "leaderboard": "Leaderboard",
@@ -72,7 +72,7 @@
         "title": "Crop Scan",
         "description": "Instantly diagnose crop diseases and deficiencies with a simple photo."
       },
-      "sandScan": {
+      "soilScan": {
         "title": "Soil Scan",
         "description": "Analyze soil composition and health to get recommendations for nutrient management."
       },

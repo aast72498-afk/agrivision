@@ -49,6 +49,22 @@
         "pushNotificationsEnabled": {
           "type": "boolean",
           "description": "Indicates whether push notifications are enabled for the user."
+        },
+        "farmingPractices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "List of climate-smart farming practices adopted by the user."
+        },
+        "carbonCredits": {
+          "type": "number",
+          "description": "Total carbon credits earned by the user."
+        },
+        "lastUpdated": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of the last profile update."
         }
       },
       "required": [
@@ -131,7 +147,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "ScanHistory",
       "type": "object",
-      "description": "Represents a record of a crop scan performed by the user.",
+      "description": "Represents a record of a crop or soil scan performed by a user.",
       "properties": {
         "id": {
           "type": "string",
@@ -139,38 +155,34 @@
         },
         "userId": {
           "type": "string",
-          "description": "Reference to UserProfile. (Relationship: UserProfile 1:N ScanHistory)"
+          "description": "Reference to UserProfile."
         },
         "timestamp": {
           "type": "string",
-          "description": "The timestamp of when the scan was performed.",
-          "format": "date-time"
+          "format": "date-time",
+          "description": "The timestamp of when the scan was performed."
         },
-        "cropName": {
+        "scanType": {
           "type": "string",
-          "description": "The name of the crop that was scanned."
-        },
-        "diagnosis": {
-          "type": "string",
-          "description": "The diagnosis of the scanned crop provided by the Gemini AI model."
-        },
-        "advice": {
-          "type": "string",
-          "description": "The actionable treatment plan provided by the Gemini AI model."
+          "enum": ["crop", "soil"],
+          "description": "The type of scan performed."
         },
         "imageThumbnail": {
           "type": "string",
-          "description": "A Base64 string or placeholder for the image thumbnail of the scanned crop."
+          "description": "A Base64 string or placeholder for the image thumbnail of the scanned item."
+        },
+        "results": {
+          "type": "object",
+          "description": "A flexible object to store the results of the scan, which varies by scanType."
         }
       },
       "required": [
         "id",
         "userId",
         "timestamp",
-        "cropName",
-        "diagnosis",
-        "advice",
-        "imageThumbnail"
+        "scanType",
+        "imageThumbnail",
+        "results"
       ]
     },
     "Crop": {
@@ -218,6 +230,78 @@
         "areaPlanted",
         "status"
       ]
+    },
+    "ActivityLog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ActivityLog",
+      "type": "object",
+      "description": "Represents a log of a farmer's climate-smart activity.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ActivityLog entry."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who logged the activity."
+        },
+        "activityName": {
+          "type": "string",
+          "description": "Name of the logged activity (e.g., 'Organic Fertilizer Application')."
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The timestamp when the activity was logged."
+        },
+        "estimatedCO2SavedKg": {
+          "type": "number",
+          "description": "Estimated kilograms of CO2 saved by this activity."
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["Pending", "Verified", "Rejected"],
+          "description": "The verification status of the logged activity."
+        },
+        "rewardPoints": {
+          "type": "number",
+          "description": "Points or credits awarded for this activity."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "activityName",
+        "date",
+        "estimatedCO2SavedKg",
+        "verificationStatus",
+        "rewardPoints"
+      ]
+    },
+    "CarbonPractice": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CarbonPractice",
+      "type": "object",
+      "description": "Defines a climate-smart practice and its associated factors for carbon credit calculation.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the practice (e.g., 'organic-farming')."
+        },
+        "name": {
+          "type": "string",
+          "description": "The display name of the practice (e.g., 'Organic Farming')."
+        },
+        "baseFactor": {
+          "type": "number",
+          "description": "The base factor for CO2 reduction calculation for this practice."
+        },
+        "unit": {
+          "type": "string",
+          "description": "The unit for the base factor (e.g., 'kg_co2_per_acre')."
+        }
+      },
+      "required": ["id", "name", "baseFactor", "unit"]
     }
   },
   "auth": {
@@ -299,8 +383,44 @@
             }
           ]
         }
+      },
+      {
+        "path": "/users/{userId}/activities/{activityId}",
+        "definition": {
+          "entityName": "ActivityLog",
+          "schema": {
+            "$ref": "#/backend/entities/ActivityLog"
+          },
+          "description": "Stores logs of climate-smart activities for each user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user."
+            },
+            {
+              "name": "activityId",
+              "description": "The unique ID for the activity log."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/carbonPractices/{practiceId}",
+        "definition": {
+          "entityName": "CarbonPractice",
+          "schema": {
+            "$ref": "#/backend/entities/CarbonPractice"
+          },
+          "description": "Stores the configuration for different carbon-saving practices, including their calculation factors. This is public data.",
+          "params": [
+            {
+              "name": "practiceId",
+              "description": "The unique ID for the carbon practice."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability for the AgriVision platform.  User profiles, scan history, and crop data are stored in separate subcollections under each user's document, enabling secure and efficient data access. A top-level `experts` collection is added to store public profiles of agricultural experts, allowing for easy querying and display to all users. The structure adheres to the principle of Authorization Independence by avoiding hierarchical `get()` calls in security rules.  This is achieved by structuring data in a way that ownership and access control can be determined directly from the document path and data within the document itself, rather than relying on parent documents. The database also facilitates simple, robust, and easily debuggable security rules. Each collection is structurally segregated to maintain a homogeneous security posture, meaning all documents within a collection share the same security requirements.\n\n**Authorization Independence:** The structure eliminates the need for `get()` calls in security rules by using path-based ownership for user profiles, scan history, and crops. Access control is based on the `userId` in the path, ensuring that only the authenticated user can access their own data. The public `experts` collection is readable by all users.\n\n**QAPs (Rules are not Filters):** The structure enables secure list operations by using path-based ownership. Security rules can easily restrict list access to only the authenticated user's data for their private collections.\n\n**Profile Data:**  Profile data is stored under `/users/{userId}/profiles/main`, allowing individual user profiles to be managed independently.\n\n**Expert Data:** Public expert profiles are stored in `/experts/{expertId}` for easy access by all users.\n\n**Scan History Data:** Scan history data is stored under `/users/{userId}/scans/{scanId}`.\n\n**Crop Data:** Crop data is stored under `/users/{userId}/crops/{cropId}`, allowing for management of multiple crops per user."
+    "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability for the AgriVision platform. User-specific data (profiles, scans, crops, activities) are stored in subcollections under each user's document, enabling secure and efficient path-based ownership. Public data (experts, carbon practices) is stored in top-level collections for easy access by all users. This structure eliminates the need for complex `get()` calls in security rules, making them simple, robust, and easily debuggable. Each collection is structurally segregated to maintain a homogeneous security posture."
   }
 }
