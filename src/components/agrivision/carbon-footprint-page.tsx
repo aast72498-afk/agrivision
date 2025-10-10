@@ -50,6 +50,13 @@ export function CarbonFootprintPage() {
 
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm<ActivityFormValues>({
     resolver: zodResolver(activitySchema),
+    defaultValues: {
+        activityName: undefined,
+        area: 0,
+        pesticideUsed: '',
+        pesticideAmount: 0,
+        notes: ''
+    }
   });
 
   const onSubmit = async (data: ActivityFormValues) => {
@@ -97,7 +104,7 @@ export function CarbonFootprintPage() {
         ),
         duration: 9000,
       });
-      reset({ activityName: '', area: 0, pesticideUsed: '', pesticideAmount: 0, notes: ''});
+      reset({ activityName: undefined, area: 0, pesticideUsed: '', pesticideAmount: 0, notes: ''});
     } catch (error) {
       console.error('Failed to log activity:', error);
       toast({ variant: 'destructive', title: 'Error', description: 'Could not log activity.' });
