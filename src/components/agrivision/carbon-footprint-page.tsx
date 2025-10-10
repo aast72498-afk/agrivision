@@ -16,9 +16,9 @@ import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
 import { collection, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import type { ActivityLog, CarbonPractice, UserProfile } from '@/types';
-import { Leaf, Award, BarChart, PlusCircle } from 'lucide-react';
+import { Leaf, Award, BarChart, PlusCircle, Lightbulb } from 'lucide-react';
 import { format } from 'date-fns';
-import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
+import { calculateCarbonCredits, type CalculateCarbonCreditsOutput } from '@/ai/flows/calculate-carbon-credits';
 import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
@@ -38,6 +38,7 @@ export function CarbonFootprintPage() {
   const { user } = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const [latestAdvice, setLatestAdvice] = useState<string | null>(null);
 
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'profiles', 'main') : null, [user, firestore]);
   const activitiesRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'activities') : null, [user, firestore]);
@@ -103,19 +104,12 @@ export function CarbonFootprintPage() {
         setDocumentNonBlocking(userProfileRef, { carbonCredits: newTotalCredits }, { merge: true });
       }
 
-
       toast({ 
         title: `Success! ${calculationResult.rewardPoints} credits earned.`, 
-        description: (
-            <Alert className="mt-2 border-0 px-0">
-                <AlertTitle className="font-semibold">AI Advice:</AlertTitle>
-                <AlertDescription>
-                    {calculationResult.reductionAdvice}
-                </AlertDescription>
-            </Alert>
-        ),
-        duration: 9000,
+        description: "Your new advice is now available on the dashboard.",
       });
+
+      setLatestAdvice(calculationResult.reductionAdvice);
       reset({ activityName: undefined, area: 0, pesticideUsed: '', pesticideAmount: 0, notes: ''});
     } catch (error) {
       console.error('Failed to log activity:', error);
@@ -205,6 +199,16 @@ export function CarbonFootprintPage() {
         </Card>
         
         <div className="lg:col-span-2 space-y-8">
+            {latestAdvice && (
+              <Card className="bg-accent/10 border-accent">
+                  <CardHeader>
+                      <CardTitle className="flex items-center gap-2 text-accent-foreground"><Lightbulb /> AI-Powered Advice</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                      <p className="text-accent-foreground/90">{latestAdvice}</p>
+                  </CardContent>
+              </Card>
+            )}
             <Card>
                 <CardHeader>
                     <CardTitle>District Leaderboard</CardTitle>
@@ -234,7 +238,7 @@ export function CarbonFootprintPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Activity History</CardTitle>
-                    <CardDescription>A log of your recent climate-smart activities. (Coming Soon)</CardDescription>
+                    <CardDescription>A log of your recent climate-smart activities.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -242,16 +246,37 @@ export function CarbonFootprintPage() {
                             <TableRow>
                                 <TableHead>Activity</TableHead>
                                 <TableHead>Date</TableHead>
-                                <TableHead>CO2 Saved</TableHead>
-                                <TableHead>Credits</TableHead>
+                                <TableHead>CO2 Saved (kg)</TableHead>
+                                <TableHead>Credits Earned</TableHead>
+                                <TableHead>Status</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            <TableRow>
-                                <TableCell colSpan={4} className="h-24 text-center">
-                                    This feature is temporarily disabled.
-                                </TableCell>
-                            </TableRow>
+                             {areActivitiesLoading ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="h-24 text-center">Loading history...</TableCell>
+                                </TableRow>
+                             ) : activities && activities.length > 0 ? (
+                                activities.map(activity => (
+                                    <TableRow key={activity.id}>
+                                        <TableCell className="font-medium">{activity.activityName}</TableCell>
+                                        <TableCell>{activity.date ? format(new Date(activity.date.seconds * 1000), 'MMM d, yyyy') : 'N/A'}</TableCell>
+                                        <TableCell>{activity.estimatedCO2SavedKg.toFixed(2)}</TableCell>
+                                        <TableCell>{activity.rewardPoints}</TableCell>
+                                        <TableCell>
+                                            <span className={`px-2 py-1 text-xs rounded-full ${activity.verificationStatus === 'Verified' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
+                                                {activity.verificationStatus}
+                                            </span>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                             ) : (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="h-24 text-center">
+                                        You haven't logged any activities yet.
+                                    </TableCell>
+                                </TableRow>
+                             )}
                         </TableBody>
                     </Table>
                 </CardContent>
