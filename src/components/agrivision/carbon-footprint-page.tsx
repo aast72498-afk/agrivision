@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from 'react';
@@ -32,9 +33,9 @@ const activitySchema = z.object({
   pesticideUsed: z.string().optional(),
   pesticideAmount: z.coerce.number().optional(),
   notes: z.string().optional(),
-  activityPhoto: z.any().refine(files => files?.length > 0, 'Activity photo is required.'),
-  cropPhoto: z.any().refine(files => files?.length > 0, 'Crop photo is required.'),
-  pesticidePhoto: z.any().refine(files => files?.length > 0, 'Pesticide photo or receipt is required.'),
+  activityPhoto: z.any().refine(files => files?.length === 1, 'Activity photo is required.'),
+  cropPhoto: z.any().refine(files => files?.length === 1, 'Crop photo is required.'),
+  pesticidePhoto: z.any().refine(files => files?.length === 1, 'Pesticide photo or receipt is required.'),
 });
 type ActivityFormValues = z.infer<typeof activitySchema>;
 
@@ -99,9 +100,9 @@ export function CarbonFootprintPage() {
 
     try {
         const [activityPhotoUri, cropPhotoUri, pesticidePhotoUri] = await Promise.all([
-            data.activityPhoto?.[0] ? fileToDataUri(data.activityPhoto[0]) : Promise.resolve(undefined),
-            data.cropPhoto?.[0] ? fileToDataUri(data.cropPhoto[0]) : Promise.resolve(undefined),
-            data.pesticidePhoto?.[0] ? fileToDataUri(data.pesticidePhoto[0]) : Promise.resolve(undefined),
+            fileToDataUri(data.activityPhoto[0]),
+            fileToDataUri(data.cropPhoto[0]),
+            fileToDataUri(data.pesticidePhoto[0]),
         ]);
 
       const calculationResult = await calculateCarbonCredits({
@@ -118,9 +119,9 @@ export function CarbonFootprintPage() {
 
       const timestamp = new Date().getTime();
       const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
-          data.activityPhoto?.[0] ? uploadImage(data.activityPhoto[0], `activities/${user.uid}/${timestamp}_activity.jpg`) : Promise.resolve(null),
-          data.cropPhoto?.[0] ? uploadImage(data.cropPhoto[0], `activities/${user.uid}/${timestamp}_crop.jpg`) : Promise.resolve(null),
-          data.pesticidePhoto?.[0] ? uploadImage(data.pesticidePhoto[0], `activities/${user.uid}/${timestamp}_pesticide.jpg`) : Promise.resolve(null),
+          uploadImage(data.activityPhoto[0], `activities/${user.uid}/${timestamp}_activity.jpg`),
+          uploadImage(data.cropPhoto[0], `activities/${user.uid}/${timestamp}_crop.jpg`),
+          uploadImage(data.pesticidePhoto[0], `activities/${user.uid}/${timestamp}_pesticide.jpg`),
       ]);
 
       const newActivity: Omit<ActivityLog, 'id'> = {
@@ -437,3 +438,5 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
+
+    
