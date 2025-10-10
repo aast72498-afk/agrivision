@@ -35,9 +35,9 @@ const activitySchema = z.object({
   pesticideUsed: z.string().optional(),
   pesticideAmount: z.coerce.number().optional(),
   notes: z.string().optional(),
-  activityPhoto: z.any().refine(files => files?.length === 1, 'Activity photo is required.'),
-  cropPhoto: z.any().refine(files => files?.length === 1, 'Crop photo is required.'),
-  pesticidePhoto: z.any().refine(files => files?.length === 1, 'Pesticide photo or receipt is required.'),
+  activityPhoto: z.any().refine(files => files?.length >= 1, 'Activity photo is required.'),
+  cropPhoto: z.any().refine(files => files?.length >= 1, 'Crop photo is required.'),
+  pesticidePhoto: z.any().refine(files => files?.length >= 1, 'Pesticide photo or receipt is required.'),
 });
 
 type ActivityFormValues = z.infer<typeof activitySchema>;
@@ -85,11 +85,21 @@ export function CarbonFootprintPage() {
 
   const uploadImage = async (file: File, path: string): Promise<string | null> => {
       if (!file) return null;
-      const storage = getStorage();
-      const storageRef = ref(storage, path);
-      const dataUri = await fileToDataUri(file);
-      await uploadString(storageRef, dataUri, 'data_url');
-      return getDownloadURL(storageRef);
+      try {
+        const storage = getStorage();
+        const storageRef = ref(storage, path);
+        const dataUri = await fileToDataUri(file);
+        await uploadString(storageRef, dataUri, 'data_url');
+        return getDownloadURL(storageRef);
+      } catch (error) {
+        console.error("Upload Error:", error);
+        toast({
+          variant: 'destructive',
+          title: 'Image Upload Failed',
+          description: 'Could not upload image. Please check storage permissions.'
+        });
+        return null;
+      }
   };
 
   const onSubmit = async (data: ActivityFormValues) => {
@@ -102,10 +112,14 @@ export function CarbonFootprintPage() {
     }
 
     try {
+        const activityPhotoFile = data.activityPhoto?.[0];
+        const cropPhotoFile = data.cropPhoto?.[0];
+        const pesticidePhotoFile = data.pesticidePhoto?.[0];
+
         const [activityPhotoUri, cropPhotoUri, pesticidePhotoUri] = await Promise.all([
-            data.activityPhoto?.[0] ? fileToDataUri(data.activityPhoto[0]) : Promise.resolve(undefined),
-            data.cropPhoto?.[0] ? fileToDataUri(data.cropPhoto[0]) : Promise.resolve(undefined),
-            data.pesticidePhoto?.[0] ? fileToDataUri(data.pesticidePhoto[0]) : Promise.resolve(undefined),
+            activityPhotoFile ? fileToDataUri(activityPhotoFile) : Promise.resolve(undefined),
+            cropPhotoFile ? fileToDataUri(cropPhotoFile) : Promise.resolve(undefined),
+            pesticidePhotoFile ? fileToDataUri(pesticidePhotoFile) : Promise.resolve(undefined),
         ]);
 
       const calculationResult = await calculateCarbonCredits({
@@ -124,10 +138,16 @@ export function CarbonFootprintPage() {
 
       const timestamp = new Date().getTime();
       const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
-          data.activityPhoto?.[0] ? uploadImage(data.activityPhoto[0], `activities/${user.uid}/${timestamp}_activity.jpg`) : Promise.resolve(null),
-          data.cropPhoto?.[0] ? uploadImage(data.cropPhoto[0], `activities/${user.uid}/${timestamp}_crop.jpg`) : Promise.resolve(null),
-          data.pesticidePhoto?.[0] ? uploadImage(data.pesticidePhoto[0], `activities/${user.uid}/${timestamp}_pesticide.jpg`) : Promise.resolve(null),
+          activityPhotoFile ? uploadImage(activityPhotoFile, `activities/${user.uid}/${timestamp}_activity.jpg`) : Promise.resolve(null),
+          cropPhotoFile ? uploadImage(cropPhotoFile, `activities/${user.uid}/${timestamp}_crop.jpg`) : Promise.resolve(null),
+          pesticidePhotoFile ? uploadImage(pesticidePhotoFile, `activities/${user.uid}/${timestamp}_pesticide.jpg`) : Promise.resolve(null),
       ]);
+      
+      // Ensure all required images were uploaded before proceeding
+      if (!activityPhotoUrl || !cropPhotoUrl || !pesticidePhotoUrl) {
+          toast({ variant: 'destructive', title: 'Upload Incomplete', description: 'One or more images failed to upload. The activity was not logged.' });
+          return;
+      }
 
       const newActivity: Omit<ActivityLog, 'id'> = {
         userId: user.uid,
@@ -136,9 +156,9 @@ export function CarbonFootprintPage() {
         estimatedCO2SavedKg: calculationResult.estimatedCO2SavedKg,
         rewardPoints: calculationResult.rewardPoints,
         verificationStatus: calculationResult.isApproved ? 'Verified' : 'Rejected',
-        ...(activityPhotoUrl && { activityPhotoUrl }),
-        ...(cropPhotoUrl && { cropPhotoUrl }),
-        ...(pesticidePhotoUrl && { pesticidePhotoUrl }),
+        activityPhotoUrl,
+        cropPhotoUrl,
+        pesticidePhotoUrl,
       };
 
       if (activitiesRef) {
@@ -270,7 +290,7 @@ export function CarbonFootprintPage() {
             
             <div className="lg:col-span-2 space-y-8">
                 {latestAdvice && (
-                <Card className={cn("border-accent", latestAdvice.isApproved ? "bg-green-50 dark:bg-green-900/20" : "bg-red-50 dark:bg-red-900/20")}>
+                <Card className={cn("border-2", latestAdvice.isApproved ? "border-green-500 bg-green-50 dark:bg-green-900/20" : "border-red-500 bg-red-50 dark:bg-red-900/20")}>
                     <CardHeader>
                         <CardTitle className={cn("flex items-center gap-2", latestAdvice.isApproved ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300")}>
                            {latestAdvice.isApproved ? <CheckCircle /> : <XCircle />} AI Verification & Advice
@@ -334,7 +354,7 @@ export function CarbonFootprintPage() {
                                 </TableHeader>
                                 <TableBody>
                                     {isLeaderboardLoading ? <TableSkeleton rows={4} cols={3}/> : leaderboard && leaderboard.length > 0 ? leaderboard.map((u, index) => (
-                                        <TableRow key={u.userId} className={u.userId === user?.uid ? 'bg-accent/50' : ''}>
+                                        <TableRow key={u.userId} className={cn(u.userId === user?.uid && 'bg-accent/50')}>
                                             <TableCell className="font-bold">#{index + 1}</TableCell>
                                             <TableCell>{u.fullName} {u.userId === user?.uid && '(You)'}</TableCell>
                                             <TableCell className="text-right">{u.carbonCredits?.toFixed(1)}</TableCell>
@@ -444,7 +464,7 @@ const ImageUploadField = ({ name, control, label }: { name: keyof ActivityFormVa
                         {hasFile ? 'Change file' : 'Choose file'}
                     </Button>
                     {hasFile && <p className="text-xs text-muted-foreground truncate">Selected: {value[0].name}</p>}
-                    {error && <p className="text-sm text-destructive">{error.message}</p>}
+                    {error && <p className="text-sm text-destructive">{error.message as string}</p>}
                 </div>
             )}
         />
@@ -480,7 +500,5 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
-
-    
 
     
