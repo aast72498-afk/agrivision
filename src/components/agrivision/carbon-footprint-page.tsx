@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -31,9 +31,9 @@ const activitySchema = z.object({
   pesticideUsed: z.string().optional(),
   pesticideAmount: z.coerce.number().optional(),
   notes: z.string().optional(),
-  activityPhoto: z.any().optional(),
-  cropPhoto: z.any().optional(),
-  pesticidePhoto: z.any().optional(),
+  activityPhoto: z.any().refine(files => files?.length > 0, 'Activity photo is required.'),
+  cropPhoto: z.any().refine(files => files?.length > 0, 'Crop photo is required.'),
+  pesticidePhoto: z.any().refine(files => files?.length > 0, 'Pesticide photo is required.'),
 });
 type ActivityFormValues = z.infer<typeof activitySchema>;
 
@@ -236,9 +236,9 @@ export function CarbonFootprintPage() {
                                 <Textarea id="notes" {...register('notes')} placeholder="e.g., Applied after heavy rainfall." />
                             </div>
 
-                            <ImageUploadField id="activityPhoto" label="Photo of Activity" register={register} />
-                            <ImageUploadField id="cropPhoto" label="Photo of Crop" register={register} />
-                            <ImageUploadField id="pesticidePhoto" label="Photo of Pesticide" register={register} />
+                            <ImageUploadField id="activityPhoto" label="Photo of Activity" register={register} error={errors.activityPhoto?.message as string | undefined} />
+                            <ImageUploadField id="cropPhoto" label="Photo of Crop" register={register} error={errors.cropPhoto?.message as string | undefined} />
+                            <ImageUploadField id="pesticidePhoto" label="Photo of Pesticide" register={register} error={errors.pesticidePhoto?.message as string | undefined} />
 
                         </CardContent>
                         <CardFooter>
@@ -252,9 +252,9 @@ export function CarbonFootprintPage() {
             
             <div className="lg:col-span-2 space-y-8">
                 {latestAdvice && (
-                <Card className={cn("border-accent", latestAdvice.isApproved ? "bg-green-50" : "bg-red-50 dark:bg-red-900/20")}>
+                <Card className={cn("border-accent", latestAdvice.isApproved ? "bg-green-50 dark:bg-green-900/20" : "bg-red-50 dark:bg-red-900/20")}>
                     <CardHeader>
-                        <CardTitle className={cn("flex items-center gap-2", latestAdvice.isApproved ? "text-green-700" : "text-red-700")}>
+                        <CardTitle className={cn("flex items-center gap-2", latestAdvice.isApproved ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300")}>
                            {latestAdvice.isApproved ? <CheckCircle /> : <XCircle />} AI Verification & Advice
                         </CardTitle>
                     </CardHeader>
@@ -325,9 +325,9 @@ export function CarbonFootprintPage() {
                                                 <Tooltip>
                                                     <TooltipTrigger>
                                                         <span className={cn('px-2 py-1 text-xs font-semibold rounded-full', {
-                                                            'bg-yellow-100 text-yellow-800': activity.verificationStatus === 'Pending',
-                                                            'bg-green-100 text-green-800': activity.verificationStatus === 'Verified',
-                                                            'bg-red-100 text-red-800': activity.verificationStatus === 'Rejected',
+                                                            'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300': activity.verificationStatus === 'Pending',
+                                                            'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300': activity.verificationStatus === 'Verified',
+                                                            'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300': activity.verificationStatus === 'Rejected',
                                                         })}>
                                                             {activity.verificationStatus}
                                                         </span>
@@ -361,7 +361,7 @@ export function CarbonFootprintPage() {
   );
 }
 
-const ImageUploadField = ({ id, label, register }: { id: keyof ActivityFormValues, label: string, register: any }) => {
+const ImageUploadField = ({ id, label, register, error }: { id: keyof ActivityFormValues, label: string, register: any, error?: string }) => {
     const [fileName, setFileName] = useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -376,7 +376,7 @@ const ImageUploadField = ({ id, label, register }: { id: keyof ActivityFormValue
 
     return (
         <div className="space-y-2">
-            <Label htmlFor={id}>{label} (optional)</Label>
+            <Label htmlFor={id}>{label}</Label>
             <div className="flex items-center gap-2">
                 <Input
                     id={id}
@@ -392,6 +392,7 @@ const ImageUploadField = ({ id, label, register }: { id: keyof ActivityFormValue
                 </Button>
                 <span className="text-xs text-muted-foreground truncate">{fileName || "No file selected."}</span>
             </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
     );
 };
@@ -425,5 +426,3 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
-
-    
