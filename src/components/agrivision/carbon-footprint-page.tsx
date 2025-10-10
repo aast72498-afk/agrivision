@@ -16,14 +16,12 @@ import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
 import { collection, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
 import type { ActivityLog, CarbonPractice, UserProfile } from '@/types';
-import { Leaf, Award, BarChart, PlusCircle, Lightbulb, Info } from 'lucide-react';
+import { Leaf, Award, BarChart, PlusCircle, Lightbulb } from 'lucide-react';
 import { format } from 'date-fns';
-import { calculateCarbonCredits, type CalculateCarbonCreditsOutput } from '@/ai/flows/calculate-carbon-credits';
+import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
 import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { practices as defaultPractices } from '@/lib/carbon-practices.json';
-
 
 const activitySchema = z.object({
   activityName: z.string().min(1, 'Please select an activity.'),
@@ -34,11 +32,12 @@ const activitySchema = z.object({
 });
 type ActivityFormValues = z.infer<typeof activitySchema>;
 
-const statusExplanations = {
-  Pending: "This activity is awaiting verification by an expert or an automated system.",
-  Verified: "This activity has been verified and the carbon credits are confirmed.",
-  Rejected: "This activity was reviewed and could not be verified.",
-};
+const mockLeaderboardData = [
+    { userId: 'user-2', fullName: 'Ramesh Patel', carbonCredits: 320.5 },
+    { userId: 'user-3', fullName: 'Sunita Sharma', carbonCredits: 280.2 },
+    { userId: 'user-4', fullName: 'Anil Kumar', carbonCredits: 255.8 },
+    { userId: 'user-5', fullName: 'Priya Singh', carbonCredits: 190.0 },
+];
 
 export function CarbonFootprintPage() {
   const { user } = useAuth();
@@ -48,7 +47,6 @@ export function CarbonFootprintPage() {
 
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'profiles', 'main') : null, [user, firestore]);
   const activitiesRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'activities') : null, [user, firestore]);
-  
   const activitiesQuery = useMemoFirebase(() => activitiesRef ? query(activitiesRef, orderBy('date', 'desc')) : null, [activitiesRef]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
@@ -58,7 +56,28 @@ export function CarbonFootprintPage() {
   const arePracticesLoading = false;
   
   const [leaderboard, setLeaderboard] = useState<{ fullName: string, carbonCredits: number, userId: string }[]>([]);
-  const [isLeaderboardLoading, setIsLeaderboardLoading] = useState(false);
+  const [isLeaderboardLoading, setIsLeaderboardLoading] = useState(true);
+
+  useEffect(() => {
+    setIsLeaderboardLoading(true);
+    // Simulate fetching leaderboard data
+    setTimeout(() => {
+        if (user && userProfile) {
+            const currentUserData = {
+                userId: user.uid,
+                fullName: userProfile.fullName || 'You',
+                carbonCredits: userProfile.carbonCredits || 0,
+            };
+            const combinedData = [...mockLeaderboardData, currentUserData];
+            combinedData.sort((a, b) => b.carbonCredits - a.carbonCredits);
+            setLeaderboard(combinedData);
+        } else {
+             mockLeaderboardData.sort((a, b) => b.carbonCredits - a.carbonCredits);
+            setLeaderboard(mockLeaderboardData);
+        }
+        setIsLeaderboardLoading(false);
+    }, 1000);
+  }, [user, userProfile]);
 
 
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = useForm<ActivityFormValues>({
@@ -111,7 +130,7 @@ export function CarbonFootprintPage() {
 
       toast({ 
         title: `Success! ${calculationResult.rewardPoints} credits earned.`, 
-        description: "Your new advice is now available on the dashboard.",
+        description: "Your new advice is now available.",
       });
 
       setLatestAdvice(calculationResult.reductionAdvice);
@@ -140,7 +159,6 @@ export function CarbonFootprintPage() {
 
 
   return (
-    <TooltipProvider>
     <div className="container mx-auto px-4 py-8 space-y-8">
       <h1 className="text-3xl font-bold">Carbon Credit Tracker</h1>
       
@@ -153,58 +171,58 @@ export function CarbonFootprintPage() {
       )}
 
       <div className="grid lg:grid-cols-3 gap-8 items-start">
-        <Card className="lg:col-span-1">
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2"><PlusCircle /> Log New Activity</CardTitle>
-                <CardDescription>Record a climate-smart activity to earn credits and get AI-powered advice.</CardDescription>
-            </CardHeader>
-            <form onSubmit={handleSubmit(onSubmit)}>
-                <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                        <Label>Activity Type</Label>
-                        <Controller
-                            control={control}
-                            name="activityName"
-                            render={({ field }) => (
-                                <Select onValueChange={field.onChange} value={field.value} disabled={arePracticesLoading}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select a practice..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {practices?.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            )}
-                        />
-                        {errors.activityName && <p className="text-sm text-destructive">{errors.activityName.message}</p>}
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="area">Area ({userProfile?.unitSystem === 'metric' ? 'Hectares' : 'Acres'})</Label>
-                        <Input id="area" type="number" step="0.1" {...register('area')} placeholder="e.g., 10.5" />
-                         {errors.area && <p className="text-sm text-destructive">{errors.area.message}</p>}
-                    </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="pesticideUsed">Pesticide Used (optional)</Label>
-                        <Input id="pesticideUsed" {...register('pesticideUsed')} placeholder="e.g., Neem Oil, Glysophate" />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="pesticideAmount">Pesticide Amount (L/kg, optional)</Label>
-                        <Input id="pesticideAmount" type="number" step="0.1" {...register('pesticideAmount')} placeholder="e.g., 2.5" />
-                    </div>
-                     <div className="space-y-2">
-                        <Label htmlFor="notes">Additional Notes (optional)</Label>
-                        <Textarea id="notes" {...register('notes')} placeholder="e.g., Applied after heavy rainfall." />
-                    </div>
-                </CardContent>
-                <CardFooter>
-                    <Button type="submit" disabled={isSubmitting || arePracticesLoading} className="w-full">
-                        {isSubmitting ? 'Submitting...' : 'Log Activity & Get Advice'}
-                    </Button>
-                </CardFooter>
-            </form>
-        </Card>
-        
-        <div className="lg:col-span-2 space-y-8">
+        <div className="lg:col-span-1 space-y-8">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><PlusCircle /> Log New Activity</CardTitle>
+                    <CardDescription>Record a climate-smart activity to earn credits and get AI-powered advice.</CardDescription>
+                </CardHeader>
+                <form onSubmit={handleSubmit(onSubmit)}>
+                    <CardContent className="space-y-4">
+                        <div className="space-y-2">
+                            <Label>Activity Type</Label>
+                            <Controller
+                                control={control}
+                                name="activityName"
+                                render={({ field }) => (
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={arePracticesLoading}>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select a practice..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {practices?.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                            />
+                            {errors.activityName && <p className="text-sm text-destructive">{errors.activityName.message}</p>}
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="area">Area ({userProfile?.unitSystem === 'metric' ? 'Hectares' : 'Acres'})</Label>
+                            <Input id="area" type="number" step="0.1" {...register('area')} placeholder="e.g., 10.5" />
+                             {errors.area && <p className="text-sm text-destructive">{errors.area.message}</p>}
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="pesticideUsed">Pesticide Used (optional)</Label>
+                            <Input id="pesticideUsed" {...register('pesticideUsed')} placeholder="e.g., Neem Oil, Glysophate" />
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="pesticideAmount">Pesticide Amount (L/kg, optional)</Label>
+                            <Input id="pesticideAmount" type="number" step="0.1" {...register('pesticideAmount')} placeholder="e.g., 2.5" />
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="notes">Additional Notes (optional)</Label>
+                            <Textarea id="notes" {...register('notes')} placeholder="e.g., Applied after heavy rainfall." />
+                        </div>
+                    </CardContent>
+                    <CardFooter>
+                        <Button type="submit" disabled={isSubmitting || arePracticesLoading} className="w-full">
+                            {isSubmitting ? 'Submitting...' : 'Log Activity & Get Advice'}
+                        </Button>
+                    </CardFooter>
+                </form>
+            </Card>
+
             {latestAdvice && (
               <Card className="bg-accent/10 border-accent">
                   <CardHeader>
@@ -215,10 +233,13 @@ export function CarbonFootprintPage() {
                   </CardContent>
               </Card>
             )}
+        </div>
+        
+        <div className="lg:col-span-2 space-y-8">
             <Card>
                 <CardHeader>
                     <CardTitle>District Leaderboard</CardTitle>
-                    <CardDescription>Top carbon savers in your area. (Coming Soon)</CardDescription>
+                    <CardDescription>Top carbon savers in your area.</CardDescription>
                 </CardHeader>
                 <CardContent>
                      <Table>
@@ -226,15 +247,15 @@ export function CarbonFootprintPage() {
                             <TableRow>
                                 <TableHead>Rank</TableHead>
                                 <TableHead>Farmer</TableHead>
-                                <TableHead>Carbon Credits</TableHead>
+                                <TableHead className="text-right">Carbon Credits</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                             {isLeaderboardLoading ? <TableSkeleton /> : leaderboard.length > 0 ? leaderboard.map((u, index) => (
-                                <TableRow key={u.userId}>
-                                    <TableCell>#{index + 1}</TableCell>
+                             {isLeaderboardLoading ? <TableSkeleton rows={4} cols={3}/> : leaderboard.length > 0 ? leaderboard.map((u, index) => (
+                                <TableRow key={u.userId} className={u.userId === user?.uid ? 'bg-accent/50' : ''}>
+                                    <TableCell className="font-bold">#{index + 1}</TableCell>
                                     <TableCell>{u.fullName}</TableCell>
-                                    <TableCell>{u.carbonCredits?.toFixed(1)}</TableCell>
+                                    <TableCell className="text-right">{u.carbonCredits?.toFixed(1)}</TableCell>
                                 </TableRow>
                             )) : <TableRow><TableCell colSpan={3} className="text-center h-24">Leaderboard data is not available right now.</TableCell></TableRow>}
                         </TableBody>
@@ -253,45 +274,24 @@ export function CarbonFootprintPage() {
                                 <TableHead>Activity</TableHead>
                                 <TableHead>Date</TableHead>
                                 <TableHead>CO2 Saved (kg)</TableHead>
-                                <TableHead>Credits Earned</TableHead>
-                                <TableHead className="flex items-center gap-1">
-                                  Status <Info className="w-4 h-4 text-muted-foreground" />
-                                </TableHead>
+                                <TableHead className="text-right">Credits Earned</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                              {areActivitiesLoading ? (
-                                <TableRow>
-                                    <TableCell colSpan={5} className="h-24 text-center">Loading history...</TableCell>
-                                </TableRow>
+                                <TableSkeleton rows={3} cols={4} />
                              ) : activities && activities.length > 0 ? (
                                 activities.map(activity => (
                                     <TableRow key={activity.id}>
                                         <TableCell className="font-medium">{activity.activityName}</TableCell>
                                         <TableCell>{activity.date ? format(new Date(activity.date.seconds * 1000), 'MMM d, yyyy') : 'N/A'}</TableCell>
                                         <TableCell>{activity.estimatedCO2SavedKg.toFixed(2)}</TableCell>
-                                        <TableCell>{activity.rewardPoints}</TableCell>
-                                        <TableCell>
-                                          <Tooltip>
-                                            <TooltipTrigger>
-                                              <span className={`px-2 py-1 text-xs rounded-full ${
-                                                  activity.verificationStatus === 'Verified' ? 'bg-green-100 text-green-800' 
-                                                : activity.verificationStatus === 'Rejected' ? 'bg-red-100 text-red-800'
-                                                : 'bg-yellow-100 text-yellow-800'
-                                              }`}>
-                                                  {activity.verificationStatus}
-                                              </span>
-                                            </TooltipTrigger>
-                                            <TooltipContent>
-                                              <p>{statusExplanations[activity.verificationStatus]}</p>
-                                            </TooltipContent>
-                                          </Tooltip>
-                                        </TableCell>
+                                        <TableCell className="text-right">{activity.rewardPoints}</TableCell>
                                     </TableRow>
                                 ))
                              ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="h-24 text-center">
+                                    <TableCell colSpan={4} className="h-24 text-center">
                                         You haven't logged any activities yet.
                                     </TableCell>
                                 </TableRow>
@@ -303,7 +303,6 @@ export function CarbonFootprintPage() {
         </div>
       </div>
     </div>
-    </TooltipProvider>
   );
 }
 
@@ -327,12 +326,12 @@ const DashboardSkeleton = () => (
     </div>
 );
 
-const TableSkeleton = () => (
-    [...Array(3)].map((_, i) => (
+const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number }) => (
+    [...Array(rows)].map((_, i) => (
         <TableRow key={i}>
-            <TableCell><Skeleton className="h-5 w-full" /></TableCell>
-            <TableCell><Skeleton className="h-5 w-full" /></TableCell>
-            <TableCell><Skeleton className="h-5 w-full" /></TableCell>
+            {[...Array(cols)].map((_, j) => (
+                <TableCell key={j}><Skeleton className="h-5 w-full" /></TableCell>
+            ))}
         </TableRow>
     ))
 );
