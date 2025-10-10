@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -103,15 +102,18 @@ export function CarbonFootprintPage() {
       return;
     }
 
-    const activityPhotoFile = data.activityPhoto?.[0];
-    const cropPhotoFile = data.cropPhoto?.[0];
-    const pesticidePhotoFile = data.pesticidePhoto?.[0];
-
     try {
       const timestamp = new Date().getTime();
-      const activityPhotoUrl = await uploadImage(activityPhotoFile, `activities/${user.uid}/${timestamp}_activity.jpg`);
-      const cropPhotoUrl = await uploadImage(cropPhotoFile, `activities/${user.uid}/${timestamp}_crop.jpg`);
-      const pesticidePhotoUrl = await uploadImage(pesticidePhotoFile, `activities/${user.uid}/${timestamp}_pesticide.jpg`);
+      const activityPhotoFile = data.activityPhoto?.[0];
+      const cropPhotoFile = data.cropPhoto?.[0];
+      const pesticidePhotoFile = data.pesticidePhoto?.[0];
+
+      // Upload images in parallel
+      const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
+        uploadImage(activityPhotoFile, `activities/${user.uid}/${timestamp}_activity.jpg`),
+        uploadImage(cropPhotoFile, `activities/${user.uid}/${timestamp}_crop.jpg`),
+        uploadImage(pesticidePhotoFile, `activities/${user.uid}/${timestamp}_pesticide.jpg`)
+      ]);
       
       const calculationResult = await calculateCarbonCredits({
         activityName: data.activityName,
@@ -140,21 +142,25 @@ export function CarbonFootprintPage() {
         cropPhotoUrl,
         pesticidePhotoUrl,
       };
-      await addDocumentNonBlocking(activitiesRef, newActivity);
       
+      const addActivityPromise = addDocumentNonBlocking(activitiesRef, newActivity);
+      
+      let updatePromises: Promise<void>[] = [];
       if (calculationResult.isApproved && calculationResult.rewardPoints > 0) {
         const newTotalCredits = (userProfile.carbonCredits || 0) + calculationResult.rewardPoints;
         const leaderboardDocRef = doc(firestore, 'leaderboard', user.uid);
         
-        await Promise.all([
+        updatePromises.push(
             setDocumentNonBlocking(userProfileRef!, { carbonCredits: newTotalCredits }, { merge: true }),
             setDocumentNonBlocking(leaderboardDocRef, {
                 userId: user.uid,
                 fullName: userProfile.fullName,
                 carbonCredits: newTotalCredits
             }, { merge: true })
-        ]);
+        );
       }
+
+      await Promise.all([addActivityPromise, ...updatePromises]);
 
       toast({ 
         title: calculationResult.isApproved ? `Success! ${calculationResult.rewardPoints} credits earned.` : 'Activity Logged', 
@@ -404,6 +410,3 @@ const ImageUploadField = ({ name, control, label, disabled }: { name: keyof Acti
         />
     );
 };
-    
-
-    
