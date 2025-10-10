@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -85,7 +85,8 @@ export function CarbonFootprintPage() {
 
   const leaderboard = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers
+    const usersWithProfiles = allUsers.filter(u => u.id.includes('profiles'));
+    return usersWithProfiles
       .filter(u => u.carbonCredits && u.carbonCredits > 0)
       .sort((a, b) => b.carbonCredits - a.carbonCredits)
       .slice(0, 5);
@@ -241,3 +242,5 @@ const TableSkeleton = () => (
         </TableRow>
     ))
 );
+
+    
