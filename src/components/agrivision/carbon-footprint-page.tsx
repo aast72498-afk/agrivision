@@ -35,9 +35,9 @@ const activitySchema = z.object({
   pesticideUsed: z.string().optional(),
   pesticideAmount: z.coerce.number().optional(),
   notes: z.string().optional(),
-  activityPhoto: z.any().refine(files => files?.[0], 'Activity photo is required.'),
-  cropPhoto: z.any().refine(files => files?.[0], 'Crop photo is required.'),
-  pesticidePhoto: z.any().refine(files => files?.[0], 'Pesticide photo or receipt is required.'),
+  activityPhoto: z.any().refine(files => files?.length === 1, 'Activity photo is required.'),
+  cropPhoto: z.any().refine(files => files?.length === 1, 'Crop photo is required.'),
+  pesticidePhoto: z.any().refine(files => files?.length === 1, 'Pesticide photo or receipt is required.'),
 });
 
 type ActivityFormValues = z.infer<typeof activitySchema>;
@@ -83,23 +83,12 @@ export function CarbonFootprintPage() {
 
   const { register, handleSubmit, reset, control, formState: { errors, isSubmitting } } = form;
 
-  const uploadImage = async (file: File, path: string): Promise<string | null> => {
-      if (!file) return null;
-      try {
-        const storage = getStorage();
-        const storageRef = ref(storage, path);
-        const dataUri = await fileToDataUri(file);
-        await uploadString(storageRef, dataUri, 'data_url');
-        return getDownloadURL(storageRef);
-      } catch (error) {
-        console.error("Upload Error:", error);
-        toast({
-          variant: 'destructive',
-          title: 'Image Upload Failed',
-          description: 'Could not upload image. Please check storage permissions.'
-        });
-        return null;
-      }
+  const uploadImage = async (file: File, path: string): Promise<string> => {
+      const storage = getStorage();
+      const storageRef = ref(storage, path);
+      const dataUri = await fileToDataUri(file);
+      await uploadString(storageRef, dataUri, 'data_url');
+      return getDownloadURL(storageRef);
   };
 
   const onSubmit = async (data: ActivityFormValues) => {
@@ -171,7 +160,7 @@ export function CarbonFootprintPage() {
       };
 
       if (activitiesRef) {
-        addDocumentNonBlocking(activitiesRef, newActivity);
+        await addDocumentNonBlocking(activitiesRef, newActivity);
       }
       
       if (calculationResult.isApproved && calculationResult.rewardPoints > 0) {
@@ -520,4 +509,5 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
     ))
 );
 
+    
     
