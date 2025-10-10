@@ -41,10 +41,12 @@ export function CarbonFootprintPage() {
 
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'profiles', 'main') : null, [user, firestore]);
   const activitiesRef = useMemoFirebase(() => user ? collection(firestore, 'users', user.uid, 'activities') : null, [user, firestore]);
-  const practicesRef = useMemoFirebase(() => collection(firestore, 'carbonPractices'), [firestore]);
+  const practicesRef = useMemoFirebase(() => firestore ? collection(firestore, 'carbonPractices') : null, [firestore]);
+  
+  const activitiesQuery = useMemoFirebase(() => activitiesRef ? query(activitiesRef, orderBy('date', 'desc')) : null, [activitiesRef]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
-  const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesRef ? query(activitiesRef, orderBy('date', 'desc')) : null);
+  const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
   const { data: practices, isLoading: arePracticesLoading } = useCollection<CarbonPractice>(practicesRef);
   
   const [leaderboard, setLeaderboard] = useState<{ fullName: string, carbonCredits: number, userId: string }[]>([]);
@@ -111,10 +113,15 @@ export function CarbonFootprintPage() {
         verificationStatus: 'Pending',
       };
 
-      await addDocumentNonBlocking(activitiesRef!, newActivity);
-
+      if (activitiesRef) {
+        addDocumentNonBlocking(activitiesRef, newActivity);
+      }
+      
       const newTotalCredits = (userProfile.carbonCredits || 0) + calculationResult.rewardPoints;
-      await setDocumentNonBlocking(userProfileRef!, { carbonCredits: newTotalCredits }, { merge: true });
+      if(userProfileRef) {
+        setDocumentNonBlocking(userProfileRef, { carbonCredits: newTotalCredits }, { merge: true });
+      }
+
 
       toast({ 
         title: `Success! ${calculationResult.rewardPoints} credits earned.`, 
@@ -310,3 +317,5 @@ const TableSkeleton = () => (
         </TableRow>
     ))
 );
+
+    
