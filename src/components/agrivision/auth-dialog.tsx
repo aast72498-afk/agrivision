@@ -21,7 +21,7 @@ import {
   initiateEmailSignUp, 
   initiateEmailSignIn 
 } from '@/firebase/non-blocking-login';
-import { Auth, getAuth } from 'firebase/auth';
+import { Auth, getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 
 const authSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }),
@@ -68,9 +68,9 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
 
     try {
       if (isLoginView) {
-        initiateEmailSignIn(auth, data.email, data.password);
+        await signInWithEmailAndPassword(auth, data.email, data.password);
       } else {
-        initiateEmailSignUp(auth, data.email, data.password);
+        await createUserWithEmailAndPassword(auth, data.email, data.password);
       }
       // The onAuthStateChanged listener in providers.tsx will handle the success case.
       // We can optimistically call onLoginSuccess here.
@@ -78,10 +78,16 @@ export function AuthDialog({ open, onOpenChange, onLoginSuccess }: AuthDialogPro
         onLoginSuccess();
       }
     } catch (error: any) {
+        let description = "An unexpected error occurred.";
+        if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+            description = 'Invalid email or password. Please try again.';
+        } else if (error.code === 'auth/email-already-in-use') {
+            description = 'An account with this email already exists.';
+        }
       toast({
         variant: "destructive",
         title: "Authentication Failed",
-        description: error.message || "An unexpected error occurred.",
+        description: description,
       });
     } finally {
       setIsLoading(false);
