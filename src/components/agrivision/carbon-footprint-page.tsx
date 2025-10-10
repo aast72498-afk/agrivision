@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo } from 'react';
@@ -13,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
-import { collection, doc, serverTimestamp, query, orderBy, limit } from 'firebase/firestore';
+import { collection, doc, serverTimestamp, query, orderBy, limit, writeBatch } from 'firebase/firestore';
 import type { ActivityLog, CarbonPractice, UserProfile } from '@/types';
 import { Leaf, Award, BarChart, PlusCircle } from 'lucide-react';
 import { format } from 'date-fns';
@@ -21,6 +22,8 @@ import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
 import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
+import { practices as defaultPractices } from '@/lib/carbon-practices.json';
+
 
 const activitySchema = z.object({
   activityName: z.string().min(1, 'Please select an activity.'),
@@ -41,7 +44,7 @@ export function CarbonFootprintPage() {
   const practicesRef = useMemoFirebase(() => collection(firestore, 'carbonPractices'), [firestore]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
-  const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesRef);
+  const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesRef ? query(activitiesRef, orderBy('date', 'desc')) : null);
   const { data: practices, isLoading: arePracticesLoading } = useCollection<CarbonPractice>(practicesRef);
   
   const [leaderboard, setLeaderboard] = useState<{ fullName: string, carbonCredits: number, userId: string }[]>([]);
@@ -58,6 +61,27 @@ export function CarbonFootprintPage() {
         notes: ''
     }
   });
+
+  useEffect(() => {
+    // Bootstrap default practices if the collection is empty
+    if (firestore && practices?.length === 0 && !arePracticesLoading) {
+      const bootstrapPractices = async () => {
+        try {
+          const batch = writeBatch(firestore);
+          defaultPractices.forEach(practice => {
+            const docRef = doc(firestore, 'carbonPractices', practice.id);
+            batch.set(docRef, practice);
+          });
+          await batch.commit();
+          toast({ title: "Setup Complete", description: "Default carbon practices have been loaded." });
+        } catch (error) {
+          console.error("Error bootstrapping practices:", error);
+          toast({ variant: "destructive", title: "Setup Failed", description: "Could not load default practices." });
+        }
+      };
+      bootstrapPractices();
+    }
+  }, [practices, arePracticesLoading, firestore, toast]);
 
   const onSubmit = async (data: ActivityFormValues) => {
     if (!user || !userProfile || !practices) return;
@@ -119,7 +143,7 @@ export function CarbonFootprintPage() {
       .reduce((sum, act) => sum + act.estimatedCO2SavedKg, 0);
   }, [activities]);
 
-  const isLoading = isProfileLoading || areActivitiesLoading || arePracticesLoading || isLeaderboardLoading;
+  const isLoading = isProfileLoading || areActivitiesLoading || isLeaderboardLoading;
   
   const userRank = useMemo(() => {
     if (!user || leaderboard.length === 0) return 'N/A';
