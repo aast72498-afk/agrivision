@@ -266,6 +266,21 @@
         "rewardPoints": {
           "type": "number",
           "description": "Points or credits awarded for this activity."
+        },
+        "pesticidePhotoUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the uploaded pesticide photo."
+        },
+        "cropPhotoUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the uploaded crop photo."
+        },
+        "activityPhotoUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the uploaded activity photo."
         }
       },
       "required": [
@@ -302,6 +317,27 @@
         }
       },
       "required": ["id", "name", "baseFactor", "unit"]
+    },
+    "LeaderboardEntry": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LeaderboardEntry",
+      "type": "object",
+      "description": "Represents a single entry on the public carbon credits leaderboard.",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The unique ID of the user."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "The user's full name."
+        },
+        "carbonCredits": {
+          "type": "number",
+          "description": "The total carbon credits for the user."
+        }
+      },
+      "required": ["userId", "fullName", "carbonCredits"]
     }
   },
   "auth": {
@@ -419,8 +455,24 @@
             }
           ]
         }
+      },
+      {
+        "path": "/leaderboard/{userId}",
+        "definition": {
+          "entityName": "LeaderboardEntry",
+          "schema": {
+            "$ref": "#/backend/entities/LeaderboardEntry"
+          },
+          "description": "Publicly accessible leaderboard data for all users.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user."
+            }
+          ]
+        }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability for the AgriVision platform. User-specific data (profiles, scans, crops, activities) are stored in subcollections under each user's document, enabling secure and efficient path-based ownership. Public data (experts, carbon practices) is stored in top-level collections for easy access by all users. This structure eliminates the need for complex `get()` calls in security rules, making them simple, robust, and easily debuggable. Each collection is structurally segregated to maintain a homogeneous security posture."
+    "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability for the AgriVision platform. User-specific data (profiles, scans, crops, activities) are stored in subcollections under each user's document, enabling secure and efficient path-based ownership. Public data (experts, carbon practices, leaderboard) is stored in top-level collections for easy access by all users. This structure eliminates the need for complex `get()` calls in security rules, making them simple, robust, and easily debuggable. Each collection is structurally segregated to maintain a homogeneous security posture."
   }
 }

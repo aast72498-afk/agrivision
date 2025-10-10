@@ -79,6 +79,9 @@ export type ActivityLog = {
     estimatedCO2SavedKg: number;
     verificationStatus: 'Pending' | 'Verified' | 'Rejected';
     rewardPoints: number;
+    pesticidePhotoUrl?: string;
+    cropPhotoUrl?: string;
+    activityPhotoUrl?: string;
 };
 
 export type CarbonPractice = {
@@ -86,6 +89,12 @@ export type CarbonPractice = {
     name: string;
     baseFactor: number;
     unit: string;
+};
+
+export type LeaderboardEntry = {
+  userId: string;
+  fullName: string;
+  carbonCredits: number;
 };
 
 export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'carbon' | 'weather' | 'crops' | 'registerExpert' | 'experts';

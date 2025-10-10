@@ -2,8 +2,8 @@
 /**
  * @fileOverview An AI flow to calculate carbon credits and provide reduction advice.
  *
- * This flow takes detailed farming activity information, calculates the carbon impact,
- * and generates personalized advice for improvement.
+ * This flow takes detailed farming activity information, including images,
+ * calculates the carbon impact, and generates personalized advice for improvement.
  */
 
 import { ai } from '@/ai/genkit';
@@ -16,15 +16,20 @@ const CalculateCarbonCreditsInputSchema = z.object({
   practiceFactor: z.number().positive().describe('A pre-defined factor for the selected practice.'),
   pesticideUsed: z.string().optional().describe('The name of the pesticide used, if any.'),
   pesticideAmount: z.number().optional().describe('The amount of pesticide used, if applicable.'),
-  notes: z.string().optional().describe('Any additional notes from the farmer about the activity.'),
+  notes: z.string().optional().describe("Any additional notes from the farmer about the activity."),
+  activityPhoto: z.string().optional().describe("A photo of the activity being performed, as a data URI."),
+  cropPhoto: z.string().optional().describe("A photo of the relevant crop, as a data URI."),
+  pesticidePhoto: z.string().optional().describe("A photo of the pesticide product used, as a data URI."),
 });
 export type CalculateCarbonCreditsInput = z.infer<typeof CalculateCarbonCreditsInputSchema>;
 
 // Output schema for the carbon credit calculation flow
 const CalculateCarbonCreditsOutputSchema = z.object({
-  estimatedCO2SavedKg: z.number().describe('The estimated kilograms of CO2 saved.'),
+  estimatedCO2SavedKg: z.number().describe('The estimated kilograms of CO2 saved, adjusted after verification.'),
   rewardPoints: z.number().describe('The carbon credit points awarded for the activity.'),
   reductionAdvice: z.string().describe('Personalized advice on how to further reduce carbon emissions for this activity.'),
+  isApproved: z.boolean().describe('Whether the AI model approved the activity based on the provided evidence.'),
+  verificationDetails: z.string().describe('A summary of the AI\'s verification process and reasoning.'),
 });
 export type CalculateCarbonCreditsOutput = z.infer<typeof CalculateCarbonCreditsOutputSchema>;
 
@@ -44,8 +49,11 @@ const carbonAdvisorPrompt = ai.definePrompt({
     name: 'carbonAdvisorPrompt',
     input: { schema: CalculateCarbonCreditsInputSchema },
     output: { schema: CalculateCarbonCreditsOutputSchema },
-    prompt: `You are an expert agricultural carbon credit analyst.
-A farmer has logged a climate-smart activity. Your task is to calculate the CO2 savings, award points, and provide specific, actionable advice for improvement.
+    prompt: `You are an expert agricultural carbon credit analyst and verifier.
+A farmer has logged a climate-smart activity with supporting evidence. Your task is to:
+1. Analyze the provided text and images to verify the claim.
+2. Calculate the CO2 savings and award points based on your verification.
+3. Provide specific, actionable advice for improvement.
 
 Activity Details:
 - Activity: {{{activityName}}}
@@ -55,16 +63,25 @@ Activity Details:
 - Pesticide Amount: {{{pesticideAmount}}}
 - Farmer's Notes: {{{notes}}}
 
-Calculation Rules:
-1.  Base CO2 Saved = 10 * area * practiceFactor.
-2.  If a pesticide was used, apply a 15% penalty to the CO2 savings.
-3.  Reward Points = 1 point per 1 kg of CO2 saved (rounded to the nearest whole number).
+Visual Evidence:
+- Photo of Activity: {{#if activityPhoto}}{{media url=activityPhoto}}{{else}}None provided.{{/if}}
+- Photo of Crop: {{#if cropPhoto}}{{media url=cropPhoto}}{{else}}None provided.{{/if}}
+- Photo of Pesticide: {{#if pesticidePhoto}}{{media url=pesticidePhoto}}{{else}}None provided.{{/if}}
 
-Advice Generation:
-- Based on all the input, provide a short (1-2 sentences) paragraph of personalized advice.
-- If pesticide was used, suggest alternatives or methods for reduced usage.
-- If no pesticide was used, commend the farmer and suggest another complementary practice.
-- The advice should be encouraging and practical.
+Verification and Calculation Rules:
+1.  **Verification:** Analyze the images. Do they support the claimed activity? For example, if 'Reduced Tillage' is claimed, does the soil in the image look minimally disturbed? If a pesticide is mentioned, does the photo match?
+2.  **Approval:** Based on your verification, set 'isApproved' to true or false. If no images are provided, you may approve but with lower confidence.
+3.  **CO2 Calculation:**
+    *   Base CO2 Saved = 10 * area * practiceFactor.
+    *   If a pesticide was used, apply a 15% penalty.
+    *   **If 'isApproved' is false due to clear visual contradiction, set 'estimatedCO2SavedKg' and 'rewardPoints' to 0.**
+    *   If approved but with low confidence (e.g., blurry images), you may apply a smaller penalty (e.g., 10-25%) to the CO2 savings.
+4.  **Reward Points:** 1 point per 1 kg of CO2 saved (rounded to the nearest whole number).
+5.  **Verification Details:** Briefly explain your reasoning. Why was it approved or rejected? What did the images show?
+6.  **Advice Generation:** Provide a short (1-2 sentences) paragraph of personalized advice.
+    *   If rejected, explain what was wrong and how to log it correctly.
+    *   If approved, suggest a complementary practice or an improvement.
+    *   The advice should be encouraging and practical.
 
 Respond with the final JSON object.`,
 });
