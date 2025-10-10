@@ -35,9 +35,9 @@ const activitySchema = z.object({
   pesticideUsed: z.string().optional(),
   pesticideAmount: z.coerce.number().optional(),
   notes: z.string().optional(),
-  activityPhoto: z.any().refine(files => files?.length >= 1, 'Activity photo is required.'),
-  cropPhoto: z.any().refine(files => files?.length >= 1, 'Crop photo is required.'),
-  pesticidePhoto: z.any().refine(files => files?.length >= 1, 'Pesticide photo or receipt is required.'),
+  activityPhoto: z.any().refine(files => files?.[0], 'Activity photo is required.'),
+  cropPhoto: z.any().refine(files => files?.[0], 'Crop photo is required.'),
+  pesticidePhoto: z.any().refine(files => files?.[0], 'Pesticide photo or receipt is required.'),
 });
 
 type ActivityFormValues = z.infer<typeof activitySchema>;
@@ -414,7 +414,7 @@ export function CarbonFootprintPage() {
                                                         </TooltipTrigger>
                                                         <TooltipContent>
                                                             {activity.verificationStatus === 'Pending' && <p>This activity is awaiting verification.</p>}
-                                                            {activity.verificationStatus === 'Verified' && <p>This activity has been verified by our system.</p>}
+                                                            {activity.verificationAas === 'Verified' && <p>This activity has been verified by our system.</p>}
                                                             {activity.verificationStatus === 'Rejected' && <p>This activity was rejected during verification.</p>}
                                                         </TooltipContent>
                                                     </Tooltip>
@@ -514,3 +514,5 @@ const TableSkeleton = ({ rows = 3, cols = 3 }: { rows?: number, cols?: number })
         </TableRow>
     ))
 );
+
+    
