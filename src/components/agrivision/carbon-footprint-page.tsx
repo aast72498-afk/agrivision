@@ -11,12 +11,11 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { useFirestore, useDoc, useCollection, useMemoFirebase, addDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useDoc, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
 import { collection, doc, serverTimestamp, query, orderBy, limit } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import type { ActivityLog, CarbonPractice, UserProfile, LeaderboardEntry, CalculateCarbonCreditsOutput } from '@/types';
-import { Leaf, Award, BarChart, PlusCircle, Lightbulb, Image as ImageIcon, CheckCircle, XCircle, Upload, TrendingUp, Info, Trophy, BarChartHorizontal } from 'lucide-react';
-import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
+import type { ActivityLog, CarbonPractice, UserProfile, LeaderboardEntry, Suggestion } from '@/types';
+import { Leaf, Award, Lightbulb, Upload, TrendingUp, Info, Trophy, BarChartHorizontal, CheckCircle, Clock } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
 import { practices as defaultPractices } from '@/lib/carbon-practices.json';
@@ -24,7 +23,7 @@ import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '../ui/
 import { cn } from '@/lib/utils';
 import { Badge } from '../ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
-import { format } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
 
 const activitySchema = z.object({
   activityName: z.string().min(1, 'Please select an activity.'),
@@ -39,32 +38,27 @@ const activitySchema = z.object({
 
 type ActivityFormValues = z.infer<typeof activitySchema>;
 
-type SubmissionStatus = 'idle' | 'submitting' | 'finalizing'
-
 export function CarbonFootprintPage() {
   const { user } = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
-  const [submissionStatus, setSubmissionStatus] = useState<SubmissionStatus>('idle');
-  const [latestAdvice, setLatestAdvice] = useState<CalculateCarbonCreditsOutput | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid, 'profiles', 'main') : null, [user, firestore]);
+  const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
   const activitiesQuery = useMemoFirebase(() => user ? query(collection(firestore, 'users', user.uid, 'activities'), orderBy('date', 'desc'), limit(5)) : null, [user, firestore]);
-  const leaderboardQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'leaderboard'), orderBy('carbonCredits', 'desc')) : null, [firestore]);
+  const suggestionsQuery = useMemoFirebase(() => user ? query(collection(firestore, 'users', user.uid, 'suggestions'), orderBy('createdAt', 'desc'), limit(3)) : null, [user, firestore]);
+  const leaderboardQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users'), orderBy('rank', 'asc'), limit(3)) : null, [firestore]);
   
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   const { data: recentActivities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
-  const { data: leaderboard, isLoading: isLeaderboardLoading } = useCollection<LeaderboardEntry>(leaderboardQuery);
+  const { data: suggestions, isLoading: areSuggestionsLoading } = useCollection<Suggestion>(suggestionsQuery);
+  const { data: leaderboard, isLoading: isLeaderboardLoading } = useCollection<UserProfile>(leaderboardQuery);
 
   const practices: CarbonPractice[] = defaultPractices;
   const arePracticesLoading = false;
-
-  const { rank, totalParticipants } = useMemo(() => {
-    if (!leaderboard || !user) return { rank: 0, totalParticipants: 0 };
-    const userRank = leaderboard.findIndex(entry => entry.userId === user.uid) + 1;
-    return { rank: userRank, totalParticipants: leaderboard.length };
-  }, [leaderboard, user]);
   
+  const { rank, totalCarbonCredits } = userProfile || {};
+
   const form = useForm<ActivityFormValues>({
     resolver: zodResolver(activitySchema),
     defaultValues: {
@@ -77,7 +71,6 @@ export function CarbonFootprintPage() {
   });
 
   const { register, handleSubmit, reset, control, formState: { errors } } = form;
-  const isSubmitting = submissionStatus !== 'idle';
 
   const uploadImage = async (file: File, path: string): Promise<string> => {
     if (!file) return '';
@@ -88,17 +81,16 @@ export function CarbonFootprintPage() {
   };
 
   const onSubmit = async (data: ActivityFormValues) => {
-    if (!user || !userProfile || !practices) {
-      toast({ variant: 'destructive', title: 'Error', description: 'User profile not loaded.' });
+    if (!user || !practices) {
+      toast({ variant: 'destructive', title: 'Error', description: 'User not logged in.' });
       return;
     }
-    setSubmissionStatus('submitting');
-    setLatestAdvice(null);
-
+    setIsSubmitting(true);
+    
     const selectedPractice = practices.find(p => p.name === data.activityName);
     if (!selectedPractice) {
       toast({ variant: 'destructive', title: 'Error', description: 'Selected practice not found.' });
-      setSubmissionStatus('idle');
+      setIsSubmitting(false);
       return;
     }
 
@@ -108,6 +100,9 @@ export function CarbonFootprintPage() {
       const cropPhotoFile = data.cropPhoto?.[0];
       const pesticidePhotoFile = data.pesticidePhoto?.[0];
 
+      // Show toast for uploads
+      toast({ title: 'Uploading images...', description: 'Please wait while we upload your evidence.' });
+
       // Upload images in parallel
       const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
         uploadImage(activityPhotoFile, `activities/${user.uid}/${timestamp}_activity.jpg`),
@@ -115,72 +110,38 @@ export function CarbonFootprintPage() {
         uploadImage(pesticidePhotoFile, `activities/${user.uid}/${timestamp}_pesticide.jpg`)
       ]);
       
-      const calculationResult = await calculateCarbonCredits({
+      const activitiesRef = collection(firestore, 'users', user.uid, 'activities');
+      const newActivity: Partial<ActivityLog> = {
+        userId: user.uid,
         activityName: data.activityName,
+        date: serverTimestamp(),
         area: data.area,
         practiceFactor: selectedPractice.baseFactor,
         pesticideUsed: data.pesticideUsed,
         pesticideAmount: data.pesticideAmount,
         notes: data.notes,
+        verificationStatus: 'Pending',
         activityPhotoUrl,
         cropPhotoUrl,
         pesticidePhotoUrl,
-      });
-      
-      setLatestAdvice(calculationResult);
-      setSubmissionStatus('finalizing');
-
-      const activitiesRef = collection(firestore, 'users', user.uid, 'activities');
-      const newActivity: Omit<ActivityLog, 'id'> = {
-        userId: user.uid,
-        activityName: data.activityName,
-        date: serverTimestamp(),
-        estimatedCO2SavedKg: calculationResult.estimatedCO2SavedKg,
-        rewardPoints: calculationResult.rewardPoints,
-        verificationStatus: calculationResult.isApproved ? 'Verified' : 'Rejected',
-        activityPhotoUrl,
-        cropPhotoUrl,
-        pesticidePhotoUrl,
+        // Credits and points will be added by the cloud function
       };
       
-      const addActivityPromise = addDocumentNonBlocking(activitiesRef, newActivity);
-      
-      let updatePromises: Promise<void>[] = [];
-      if (calculationResult.isApproved && calculationResult.rewardPoints > 0) {
-        const newTotalCredits = (userProfile.carbonCredits || 0) + calculationResult.rewardPoints;
-        const leaderboardDocRef = doc(firestore, 'leaderboard', user.uid);
-        
-        updatePromises.push(
-            setDocumentNonBlocking(userProfileRef!, { carbonCredits: newTotalCredits }, { merge: true }),
-            setDocumentNonBlocking(leaderboardDocRef, {
-                userId: user.uid,
-                fullName: userProfile.fullName,
-                carbonCredits: newTotalCredits
-            }, { merge: true })
-        );
-      }
-
-      await Promise.all([addActivityPromise, ...updatePromises]);
+      await addDocumentNonBlocking(activitiesRef, newActivity);
 
       toast({ 
-        title: calculationResult.isApproved ? `Success! ${calculationResult.rewardPoints} credits earned.` : 'Activity Logged', 
-        description: calculationResult.verificationDetails,
+        title: 'Activity Logged!',
+        description: 'Your submission is now pending verification. Credits and advice will appear shortly.',
       });
 
       reset();
 
     } catch (error) {
       console.error('Failed to log activity:', error);
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not log activity. Please check console for details.' });
+      toast({ variant: 'destructive', title: 'Submission Error', description: 'Could not log activity. Please try again.' });
     } finally {
-        setSubmissionStatus('idle');
+        setIsSubmitting(false);
     }
-  };
-
-  const buttonText = {
-    idle: 'Log Activity & Get Advice',
-    submitting: 'Submitting...',
-    finalizing: 'Finalizing...',
   };
 
   return (
@@ -195,12 +156,12 @@ export function CarbonFootprintPage() {
                 </CardHeader>
                 <CardContent className="grid grid-cols-2 gap-4">
                     <div className='text-center'>
-                        {isProfileLoading ? <Skeleton className='h-8 w-16 mx-auto' /> : <p className="text-3xl font-bold">{userProfile?.carbonCredits || 0}</p>}
+                        {isProfileLoading ? <Skeleton className='h-8 w-16 mx-auto' /> : <p className="text-3xl font-bold">{totalCarbonCredits || 0}</p>}
                         <p className="text-xs text-muted-foreground">Total Credits Earned</p>
                     </div>
                      <div className='text-center'>
-                        {isLeaderboardLoading ? <Skeleton className='h-8 w-16 mx-auto' /> : <p className="text-3xl font-bold">{rank > 0 ? `${rank}/${totalParticipants}` : 'Unranked'}</p>}
-                        <p className="text-xs text-muted-foreground">Leaderboard Position</p>
+                        {isLeaderboardLoading ? <Skeleton className='h-8 w-16 mx-auto' /> : <p className="text-3xl font-bold">{rank > 0 ? `${rank}` : 'Unranked'}</p>}
+                        <p className="text-xs text-muted-foreground">Current Rank</p>
                     </div>
                 </CardContent>
             </Card>
@@ -211,11 +172,11 @@ export function CarbonFootprintPage() {
                 <CardContent>
                     {isLeaderboardLoading ? <Skeleton className='h-12 w-full' /> : (
                         <div className="space-y-2">
-                            {leaderboard?.slice(0, 3).map((entry, index) => (
+                            {leaderboard?.map((entry, index) => (
                                 <div key={entry.userId} className="flex items-center text-sm">
-                                    <span className="font-bold w-6">{index + 1}.</span>
+                                    <span className="font-bold w-6">{entry.rank}.</span>
                                     <span className="flex-1 truncate">{entry.fullName}</span>
-                                    <span className="font-semibold text-primary">{entry.carbonCredits} credits</span>
+                                    <span className="font-semibold text-primary">{entry.totalCarbonCredits} credits</span>
                                 </div>
                             ))}
                         </div>
@@ -229,8 +190,8 @@ export function CarbonFootprintPage() {
             <div className="lg:col-span-1 space-y-8">
                 <Card>
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2"><PlusCircle /> Log New Activity</CardTitle>
-                        <CardDescription>Record a climate-smart activity to earn credits. Add photos for AI verification.</CardDescription>
+                        <CardTitle className="flex items-center gap-2"><Leaf /> Log New Activity</CardTitle>
+                        <CardDescription>Record an activity to get it verified by our AI and earn carbon credits.</CardDescription>
                     </CardHeader>
                     <form onSubmit={handleSubmit(onSubmit)}>
                         <CardContent className="space-y-4">
@@ -277,7 +238,7 @@ export function CarbonFootprintPage() {
                         </CardContent>
                         <CardFooter>
                             <Button type="submit" disabled={isSubmitting || arePracticesLoading} className="w-full">
-                                {buttonText[submissionStatus]}
+                                {isSubmitting ? 'Submitting for Verification...' : 'Log Activity & Earn Credits'}
                             </Button>
                         </CardFooter>
                     </form>
@@ -285,34 +246,32 @@ export function CarbonFootprintPage() {
             </div>
             
             <div className="lg:col-span-1 space-y-8">
-                 {latestAdvice && (
-                <Card className={cn("border-2", latestAdvice.isApproved ? "border-green-500 bg-green-50 dark:bg-green-900/20" : "border-red-500 bg-red-50 dark:bg-red-900/20")}>
+                 <Card>
                     <CardHeader>
-                        <CardTitle className={cn("flex items-center gap-2", latestAdvice.isApproved ? "text-green-700 dark:text-green-300" : "text-red-700 dark:text-red-300")}>
-                           {latestAdvice.isApproved ? <CheckCircle /> : <XCircle />} AI Verification & Advice
-                        </CardTitle>
+                        <CardTitle className="flex items-center gap-2"><Lightbulb /> AI Suggestions</CardTitle>
+                        <CardDescription>Personalized tips to improve your carbon score.</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                            <h4 className="font-semibold flex items-center gap-2"><Info /> Verification Details</h4>
-                            <p className="text-sm text-muted-foreground">{latestAdvice.verificationDetails}</p>
-                        </div>
-                        <div>
-                            <h4 className="font-semibold flex items-center gap-2"><TrendingUp /> Climate Impact Analysis</h4>
-                            <p className="text-sm text-muted-foreground">{latestAdvice.climateImpactAnalysis}</p>
-                        </div>
-                        <div>
-                            <h4 className="font-semibold flex items-center gap-2"><Lightbulb /> Personalized Advice</h4>
-                            <p className="text-sm text-muted-foreground">{latestAdvice.reductionAdvice}</p>
-                        </div>
+                    <CardContent>
+                        {areSuggestionsLoading ? (
+                            <Skeleton className="h-24 w-full" />
+                        ) : suggestions && suggestions.length > 0 ? (
+                             <div className="space-y-3">
+                                {suggestions.map(suggestion => (
+                                    <div key={suggestion.id} className="text-sm p-3 bg-accent/10 border border-accent/20 rounded-lg">
+                                        <p className="font-medium text-accent-foreground">{suggestion.suggestionText}</p>
+                                        <p className="text-xs text-muted-foreground mt-1">
+                                            Received {suggestion.createdAt ? formatDistanceToNow(suggestion.createdAt.toDate(), { addSuffix: true }) : 'just now'}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                             <div className="text-center text-muted-foreground py-8">
+                                <p>Your AI-powered suggestions will appear here after you log activities.</p>
+                            </div>
+                        )}
                     </CardContent>
-                    <CardFooter>
-                        <Badge variant={latestAdvice.isApproved ? "secondary" : "destructive"}>
-                            {latestAdvice.rewardPoints} credits {latestAdvice.isApproved ? "earned" : "rejected"}
-                        </Badge>
-                    </CardFooter>
-                </Card>
-                )}
+                 </Card>
                 
                  <Card>
                     <CardHeader>
@@ -323,7 +282,7 @@ export function CarbonFootprintPage() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Activity</TableHead>
-                                    <TableHead>Date</TableHead>
+                                    <TableHead>Status</TableHead>
                                     <TableHead className="text-right">Credits</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -339,12 +298,23 @@ export function CarbonFootprintPage() {
                                 ) : recentActivities && recentActivities.length > 0 ? (
                                     recentActivities.map(activity => (
                                         <TableRow key={activity.id}>
-                                            <TableCell className="font-medium">{activity.activityName}</TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {activity.date ? format(activity.date.toDate(), 'PP') : '...'}
+                                            <TableCell className="font-medium">
+                                                <div>{activity.activityName}</div>
+                                                <div className="text-xs text-muted-foreground">{activity.date ? format(activity.date.toDate(), 'PP') : '...'}</div>
                                             </TableCell>
-                                            <TableCell className={cn("text-right font-semibold", activity.rewardPoints > 0 ? 'text-green-600' : 'text-muted-foreground')}>
-                                                {activity.rewardPoints > 0 ? `+${activity.rewardPoints}` : activity.rewardPoints}
+                                            <TableCell>
+                                                <Badge variant={
+                                                    activity.verificationStatus === 'Verified' ? 'secondary' :
+                                                    activity.verificationStatus === 'Rejected' ? 'destructive' :
+                                                    'outline'
+                                                } className="flex items-center gap-1.5">
+                                                    {activity.verificationStatus === 'Verified' && <CheckCircle className="w-3 h-3" />}
+                                                    {activity.verificationStatus === 'Pending' && <Clock className="w-3 h-3 animate-spin" />}
+                                                    {activity.verificationStatus}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className={cn("text-right font-semibold", (activity.rewardPoints ?? 0) > 0 ? 'text-green-600' : 'text-muted-foreground')}>
+                                                {(activity.rewardPoints ?? 0) > 0 ? `+${activity.rewardPoints}` : (activity.rewardPoints ?? '...')}
                                             </TableCell>
                                         </TableRow>
                                     ))

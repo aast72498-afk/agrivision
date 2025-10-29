@@ -57,9 +57,13 @@
           },
           "description": "List of climate-smart farming practices adopted by the user."
         },
-        "carbonCredits": {
+        "totalCarbonCredits": {
           "type": "number",
           "description": "Total carbon credits earned by the user."
+        },
+        "rank": {
+            "type": "number",
+            "description": "The user's rank on the leaderboard."
         },
         "lastUpdated": {
           "type": "string",
@@ -254,14 +258,34 @@
           "format": "date-time",
           "description": "The timestamp when the activity was logged."
         },
-        "estimatedCO2SavedKg": {
+        "area": {
           "type": "number",
-          "description": "Estimated kilograms of CO2 saved by this activity."
+          "description": "The area over which the activity was performed."
+        },
+        "practiceFactor": {
+            "type": "number",
+            "description": "The base factor for the practice."
+        },
+        "pesticideUsed": {
+          "type": "string",
+          "description": "The name of the pesticide used, if any."
+        },
+        "pesticideAmount": {
+          "type": "number",
+          "description": "The amount of pesticide used."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Additional notes from the farmer."
         },
         "verificationStatus": {
           "type": "string",
           "enum": ["Pending", "Verified", "Rejected"],
           "description": "The verification status of the logged activity."
+        },
+        "calculatedCredits": {
+          "type": "number",
+          "description": "The credits calculated by the AI model."
         },
         "rewardPoints": {
           "type": "number",
@@ -287,10 +311,7 @@
         "id",
         "userId",
         "activityName",
-        "date",
-        "estimatedCO2SavedKg",
-        "verificationStatus",
-        "rewardPoints"
+        "date"
       ]
     },
     "CarbonPractice": {
@@ -318,26 +339,31 @@
       },
       "required": ["id", "name", "baseFactor", "unit"]
     },
-    "LeaderboardEntry": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "LeaderboardEntry",
-      "type": "object",
-      "description": "Represents a single entry on the public carbon credits leaderboard.",
-      "properties": {
-        "userId": {
-          "type": "string",
-          "description": "The unique ID of the user."
+    "Suggestion": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Suggestion",
+        "type": "object",
+        "description": "Represents an AI-generated suggestion for a user.",
+        "properties": {
+            "userId": {
+                "type": "string",
+                "description": "The ID of the user receiving the suggestion."
+            },
+            "relatedActivityId": {
+                "type": "string",
+                "description": "The ID of the activity that triggered this suggestion."
+            },
+            "suggestionText": {
+                "type": "string",
+                "description": "The content of the AI-generated suggestion."
+            },
+            "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "The timestamp when the suggestion was created."
+            }
         },
-        "fullName": {
-          "type": "string",
-          "description": "The user's full name."
-        },
-        "carbonCredits": {
-          "type": "number",
-          "description": "The total carbon credits for the user."
-        }
-      },
-      "required": ["userId", "fullName", "carbonCredits"]
+        "required": ["userId", "relatedActivityId", "suggestionText", "createdAt"]
     }
   },
   "auth": {
@@ -349,13 +375,13 @@
   "firestore": {
     "structure": [
       {
-        "path": "/users/{userId}/profiles/main",
+        "path": "/users/{userId}",
         "definition": {
           "entityName": "UserProfile",
           "schema": {
             "$ref": "#/backend/entities/UserProfile"
           },
-          "description": "Stores user profile data. Path-based ownership ensures only the authenticated user can access their profile.",
+          "description": "Stores user profile data, total credits, and rank.",
           "params": [
             {
               "name": "userId",
@@ -371,7 +397,7 @@
           "schema": {
             "$ref": "#/backend/entities/ExpertProfile"
           },
-          "description": "Stores public profiles for registered experts. The expertId is the same as the user's UID.",
+          "description": "Stores public profiles for registered experts.",
           "params": [
             {
               "name": "expertId",
@@ -387,7 +413,7 @@
           "schema": {
             "$ref": "#/backend/entities/ScanHistory"
           },
-          "description": "Stores scan history data for each user. Path-based ownership ensures only the authenticated user can access their scan history.",
+          "description": "Stores scan history data for each user.",
           "params": [
             {
               "name": "userId",
@@ -407,7 +433,7 @@
           "schema": {
             "$ref": "#/backend/entities/Crop"
           },
-          "description": "Stores data about the crops a user is managing. Path-based ownership ensures only the authenticated user can access their crop data.",
+          "description": "Stores data about the crops a user is managing.",
           "params": [
             {
               "name": "userId",
@@ -427,7 +453,7 @@
           "schema": {
             "$ref": "#/backend/entities/ActivityLog"
           },
-          "description": "Stores logs of climate-smart activities for each user.",
+          "description": "Stores logs of climate-smart activities for each user, triggering backend functions.",
           "params": [
             {
               "name": "userId",
@@ -438,7 +464,27 @@
               "description": "The unique ID for the activity log."
             }
           ]
+        },
+      {
+        "path": "/users/{userId}/suggestions/{suggestionId}",
+        "definition": {
+          "entityName": "Suggestion",
+          "schema": {
+            "$ref": "#/backend/entities/Suggestion"
+          },
+          "description": "Stores AI-generated suggestions for each user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user."
+            },
+            {
+              "name": "suggestionId",
+              "description": "The unique ID for the suggestion."
+            }
+          ]
         }
+      }
       },
       {
         "path": "/carbonPractices/{practiceId}",
@@ -447,7 +493,7 @@
           "schema": {
             "$ref": "#/backend/entities/CarbonPractice"
           },
-          "description": "Stores the configuration for different carbon-saving practices, including their calculation factors. This is public data.",
+          "description": "Stores the configuration for different carbon-saving practices.",
           "params": [
             {
               "name": "practiceId",
@@ -455,24 +501,8 @@
             }
           ]
         }
-      },
-      {
-        "path": "/leaderboard/{userId}",
-        "definition": {
-          "entityName": "LeaderboardEntry",
-          "schema": {
-            "$ref": "#/backend/entities/LeaderboardEntry"
-          },
-          "description": "Publicly accessible leaderboard data for all users.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique ID of the user."
-            }
-          ]
-        }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability for the AgriVision platform. User-specific data (profiles, scans, crops, activities) are stored in subcollections under each user's document, enabling secure and efficient path-based ownership. Public data (experts, carbon practices, leaderboard) is stored in top-level collections for easy access by all users. This structure eliminates the need for complex `get()` calls in security rules, making them simple, robust, and easily debuggable. Each collection is structurally segregated to maintain a homogeneous security posture."
+    "reasoning": "The Firestore data structure is designed for a scalable, event-driven architecture. User-specific data is nested for security. The top-level `users` collection now serves as the source for the leaderboard, with `totalCarbonCredits` and `rank` fields for efficient querying. The `activities` collection triggers backend Cloud Functions for processing. A new `suggestions` collection stores AI feedback, allowing the frontend to listen for real-time updates."
   }
 }

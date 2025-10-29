@@ -81,7 +81,7 @@ Verification and Calculation Rules:
 4.  **Reward Points:** 1 point per 1 kg of CO2 saved (rounded to the nearest whole number).
 5.  **Verification Details:** Briefly explain your reasoning. Why was it approved or rejected? What did the images show?
 6.  **Climate Impact Analysis:** In 1-2 sentences, explain the climate effect of this specific activity. For example, "Reduced tillage helps sequester carbon in the soil, but the use of a synthetic pesticide slightly offsets this benefit by contributing to greenhouse gas emissions during its production."
-7.  **Advice Generation:** Provide a short (1-2 sentences) paragraph of personalized advice.
+7.  **Advice Generation (reductionAdvice):** Provide a short (1-2 sentences) paragraph of personalized advice.
     *   If rejected, explain what was wrong and how to log it correctly.
     *   If approved, suggest a complementary practice or an improvement. Mention practices to avoid. For example, "To improve further, consider using a bio-pesticide instead. Avoid intensive tillage, as it releases stored carbon."
     *   The advice should be encouraging and practical.

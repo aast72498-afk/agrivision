@@ -14,7 +14,8 @@ export type UserProfile = {
   emailNotificationsEnabled: boolean;
   pushNotificationsEnabled: boolean;
   farmingPractices?: string[];
-  carbonCredits?: number;
+  totalCarbonCredits?: number;
+  rank?: number;
   lastUpdated?: string;
 };
 
@@ -76,13 +77,27 @@ export type ActivityLog = {
     userId: string;
     activityName: string;
     date: Timestamp;
-    estimatedCO2SavedKg: number;
+    area: number;
+    practiceFactor: number;
+    pesticideUsed?: string;
+    pesticideAmount?: number;
+    notes?: string;
     verificationStatus: 'Pending' | 'Verified' | 'Rejected';
-    rewardPoints: number;
+    calculatedCredits?: number;
+    rewardPoints?: number;
     pesticidePhotoUrl?: string;
     cropPhotoUrl?: string;
     activityPhotoUrl?: string;
 };
+
+export type Suggestion = {
+    id: string;
+    userId: string;
+    relatedActivityId: string;
+    suggestionText: string;
+    createdAt: Timestamp;
+};
+
 
 export type CalculateCarbonCreditsOutput = {
     estimatedCO2SavedKg: number;
