@@ -33,7 +33,6 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
     { name: t('nav.home'), view: 'home' },
     { name: t('nav.dashboard'), view: 'dashboard' },
     { name: t('nav.scan'), view: 'scan' },
-    { name: 'Carbon Footprint', view: 'carbon' },
     { name: t('nav.experts'), view: 'experts' },
     { name: t('nav.weather'), view: 'weather' },
   ];
@@ -102,6 +101,10 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
                    <DropdownMenuItem onClick={() => setActiveView('registerExpert')}>
                     <Briefcase className="mr-2 h-4 w-4" />
                     <span>{t('profile.registerAsExpert')}</span>
+                  </DropdownMenuItem>
+                   <DropdownMenuItem onClick={() => setActiveView('carbon')}>
+                    <Footprints className="mr-2 h-4 w-4" />
+                    <span>Carbon Footprint</span>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                    <DropdownMenuSub>
