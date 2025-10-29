@@ -117,7 +117,7 @@ export type CarbonPractice = {
     unit: string;
 };
 
-export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts';
+export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts' | 'carbon';
 
 export interface AuthContextType {
   user: User | null;

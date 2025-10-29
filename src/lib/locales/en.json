@@ -4,7 +4,8 @@
     "dashboard": "Dashboard",
     "scan": "Scan Crop & Soil (Analyze Risk)",
     "experts": "Find Experts",
-    "weather": "Weather & News"
+    "weather": "Weather & News",
+    "carbonFootprint": "Carbon Footprint"
   },
   "auth": {
     "signIn": "Sign In",

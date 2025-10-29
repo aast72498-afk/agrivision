@@ -35,6 +35,7 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
     { name: t('nav.scan'), view: 'scan' },
     { name: t('nav.experts'), view: 'experts' },
     { name: t('nav.weather'), view: 'weather' },
+    { name: t('nav.carbonFootprint'), view: 'carbon' },
   ];
 
   const handleSignOut = () => {
