@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from 'react';
@@ -12,13 +13,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
 import type { ActivityLog, CarbonPractice, UserProfile } from '@/types';
-import { Upload, Coins, BarChart3, Bot, Leaf, Trophy, Sparkles, Activity, FileText, Image as ImageIcon } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
+import { Upload, Coins, Trophy, Activity, Leaf } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
-import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import practicesData from '@/lib/carbon-practices.json';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { serverTimestamp } from 'firebase/firestore';
@@ -44,14 +43,7 @@ export function CarbonFootprintPage() {
 
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
   
-  const activitiesQuery = useMemoFirebase(
-    () => user ? query(collection(firestore, 'activities'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'), limit(10)) : null,
-    [user, firestore]
-  );
-  
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
-  const { data: recentActivities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
-
 
   const formMethods = useForm<ActivityFormValues>({
     resolver: zodResolver(activitySchema),
@@ -110,8 +102,6 @@ export function CarbonFootprintPage() {
     }
   };
   
-  const isLoading = isProfileLoading || areActivitiesLoading;
-
   return (
     <div className="container mx-auto px-4 py-8 space-y-8">
       <h1 className="text-3xl font-bold">Carbon Credits Dashboard</h1>
@@ -132,70 +122,43 @@ export function CarbonFootprintPage() {
         />
         <StatCard 
           title="Activities Logged" 
-          value={recentActivities?.length.toString() || '0'} 
+          value={'0'} 
           icon={Activity} 
-          isLoading={areActivitiesLoading}
+          isLoading={isProfileLoading}
         />
       </div>
 
-      <div className="grid lg:grid-cols-5 gap-8">
-        <div className="lg:col-span-2">
-           <FormProvider {...formMethods}>
-            <form onSubmit={handleSubmit(onSubmit)}>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><Leaf /> Log a Climate-Smart Activity</CardTitle>
-                  <CardDescription>Submit your activities to earn credits and get AI-powered advice.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4 max-h-[60vh] overflow-y-auto pr-3">
-                  <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
-                </CardContent>
-                <CardFooter>
-                  <Button type="submit" disabled={isSubmitting} className="w-full">
-                    {isSubmitting ? 'Submitting...' : 'Log Activity & Get Advice'}
-                  </Button>
-                </CardFooter>
-              </Card>
-            </form>
-          </FormProvider>
-        </div>
+      <div className="grid lg:grid-cols-2 gap-8">
+        <FormProvider {...formMethods}>
+          <form onSubmit={handleSubmit(onSubmit)}>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Leaf /> Log a Climate-Smart Activity</CardTitle>
+                <CardDescription>Submit your activities to earn credits and get AI-powered advice.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 max-h-[60vh] overflow-y-auto pr-3">
+                <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
+              </CardContent>
+              <CardFooter>
+                <Button type="submit" disabled={isSubmitting} className="w-full">
+                  {isSubmitting ? 'Submitting...' : 'Log Activity & Get Advice'}
+                </Button>
+              </CardFooter>
+            </Card>
+          </form>
+        </FormProvider>
 
-        <div className="lg:col-span-3 space-y-8">
-          <Card>
+        <div className="space-y-8">
+          <Card className="h-full">
             <CardHeader>
-              <CardTitle>Recent Activity History</CardTitle>
+              <CardTitle>How it Works</CardTitle>
             </CardHeader>
-            <CardContent>
-              {areActivitiesLoading ? (
-                <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
-              ) : recentActivities && recentActivities.length > 0 ? (
-                <div className="space-y-3">
-                  {recentActivities.map(activity => (
-                    <div key={activity.id} className="grid grid-cols-4 items-center gap-4 border p-3 rounded-lg">
-                      <div>
-                        <p className="font-semibold">{activity.activityType}</p>
-                        <p className="text-xs text-muted-foreground">{activity.createdAt ? formatDistanceToNow(activity.createdAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
-                      </div>
-                       <div className='text-center'>
-                         <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
-                            activity.status === 'Approved' ? 'bg-green-100 text-green-800' :
-                            activity.status === 'Rejected' ? 'bg-red-100 text-red-800' :
-                            'bg-yellow-100 text-yellow-800'
-                         }`}>
-                           {activity.status}
-                         </span>
-                       </div>
-                      <div className="text-center font-bold text-primary">{activity.calculatedCredits.toFixed(2)} Credits</div>
-                      <div className="text-sm text-muted-foreground truncate" title={activity.advice}>
-                        <p className="font-semibold">AI Advice:</p>
-                        {activity.advice || 'Processing...'}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                 <p className="text-sm text-muted-foreground text-center py-8">Your logged activities will appear here.</p>
-              )}
+            <CardContent className="text-muted-foreground space-y-4">
+                <p>1. <strong>Log Your Activity:</strong> Fill out the form on the left with details about a climate-smart practice you've performed.</p>
+                <p>2. <strong>Provide Proof:</strong> Upload a photo of the activity as proof. Optional photos for crops or materials can also be added.</p>
+                <p>3. <strong>AI Analysis:</strong> Our AI will analyze your submission and calculate the carbon credits you've earned.</p>
+                <p>4. <strong>Earn Credits:</strong> Once approved, the credits will be added to your total, and your rank will be updated.</p>
+                <p>Your recent activities and AI-generated advice will appear here once you've logged them.</p>
             </CardContent>
           </Card>
         </div>
@@ -310,3 +273,5 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
     </div>
   );
 };
+
+    
