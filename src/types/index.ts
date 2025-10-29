@@ -7,13 +7,13 @@ export type UserProfile = {
   fullName: string;
   farmName: string;
   location: string;
+  district: string;
   phone: string;
   farmSize: number;
   unitSystem: 'metric' | 'imperial';
   smsNotificationsEnabled: boolean;
   emailNotificationsEnabled: boolean;
   pushNotificationsEnabled: boolean;
-  farmingPractices?: string[];
   totalCarbonCredits?: number;
   rank?: number;
   lastUpdated?: string;
@@ -82,19 +82,16 @@ export type Crop = {
 export type ActivityLog = {
     id: string;
     userId: string;
-    activityName: string;
-    date: Timestamp;
-    area: number;
-    practiceFactor: number;
+    activityType: string;
+    area?: number;
     pesticideUsed?: string;
     pesticideAmount?: number;
     notes?: string;
-    verificationStatus: 'Pending' | 'Verified' | 'Rejected';
-    calculatedCredits?: number;
-    rewardPoints?: number;
-    pesticidePhotoUrl?: string;
-    cropPhotoUrl?: string;
-    activityPhotoUrl?: string;
+    createdAt: Timestamp;
+    status: 'Pending' | 'Approved' | 'Rejected';
+    calculatedCredits: number;
+    photoUrls: string[];
+    advice?: string;
 };
 
 export type Suggestion = {
@@ -103,8 +100,8 @@ export type Suggestion = {
     relatedActivityId: string;
     suggestionText: string;
     createdAt: Timestamp;
+    isRead: boolean;
 };
-
 
 export type CalculateCarbonCreditsOutput = {
     estimatedCO2SavedKg: number;
@@ -114,7 +111,6 @@ export type CalculateCarbonCreditsOutput = {
     isApproved: boolean;
     verificationDetails: string;
 };
-
 
 export type CarbonPractice = {
     id: string;

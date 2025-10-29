@@ -169,3 +169,5 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
     </header>
   );
 }
+
+    

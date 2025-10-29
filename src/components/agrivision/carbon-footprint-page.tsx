@@ -29,6 +29,7 @@ import {
   useDoc,
   useCollection,
   useMemoFirebase,
+  addDocumentNonBlocking,
 } from '@/firebase';
 import {
   collection,
@@ -37,7 +38,6 @@ import {
   query,
   orderBy,
   limit,
-  runTransaction,
 } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import type {
@@ -47,7 +47,6 @@ import type {
   LeaderboardEntry,
   Suggestion,
 } from '@/types';
-import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
 import {
   Leaf,
   Award,
@@ -58,7 +57,6 @@ import {
   CheckCircle,
   Clock,
   XCircle,
-  Sparkles,
 } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
 import { Textarea } from '../ui/textarea';
@@ -74,23 +72,16 @@ import {
   TableRow,
 } from '../ui/table';
 import { format, formatDistanceToNow } from 'date-fns';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '../ui/dialog';
 
 const activitySchema = z.object({
-  activityName: z.string().min(1, 'Please select an activity.'),
+  activityType: z.string().min(1, 'Please select an activity.'),
   area: z.coerce.number().positive('Area must be a positive number.'),
   pesticideUsed: z.string().optional(),
   pesticideAmount: z.coerce.number().optional(),
   notes: z.string().optional(),
   activityPhoto: z.any().refine(files => files?.[0], 'Activity photo is required.'),
   cropPhoto: z.any().refine(files => files?.[0], 'Crop photo is required.'),
-  pesticidePhoto: z.any().optional(), // Make optional as it might not always apply
+  pesticidePhoto: z.any().optional(),
 });
 
 type ActivityFormValues = z.infer<typeof activitySchema>;
@@ -100,39 +91,28 @@ export function CarbonFootprintPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [result, setResult] = useState<any | null>(null);
-  const [isResultOpen, setIsResultOpen] = useState(false);
 
   const userProfileRef = useMemoFirebase(
     () => (user ? doc(firestore, 'users', user.uid) : null),
     [user, firestore]
   );
+  
+  // Queries the global activities collection for activities by the current user
   const activitiesQuery = useMemoFirebase(
-    () =>
-      user
-        ? query(
-            collection(firestore, 'users', user.uid, 'activities'),
-            orderBy('date', 'desc'),
-            limit(5)
-          )
-        : null,
+    () => user ? query(collection(firestore, 'activities'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'), limit(5)) : null,
     [user, firestore]
   );
+  
+  // Queries the global suggestions collection for suggestions for the current user
   const suggestionsQuery = useMemoFirebase(
-    () =>
-      user
-        ? query(
-            collection(firestore, 'users', user.uid, 'suggestions'),
-            orderBy('createdAt', 'desc'),
-            limit(3)
-          )
-        : null,
-    [user, firestore]
+      () => user ? query(collection(firestore, 'suggestions'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'), limit(3)) : null,
+      [user, firestore]
   );
+  
   const leaderboardQuery = useMemoFirebase(
     () =>
       firestore
-        ? query(collection(firestore, 'leaderboard'), orderBy('rank', 'asc'), limit(3))
+        ? query(collection(firestore, 'leaderboard'), orderBy('rank', 'asc'), limit(5))
         : null,
     [firestore]
   );
@@ -147,14 +127,13 @@ export function CarbonFootprintPage() {
     useCollection<LeaderboardEntry>(leaderboardQuery);
 
   const practices: CarbonPractice[] = defaultPractices;
-  const arePracticesLoading = false;
 
   const { rank, totalCarbonCredits } = userProfile || {};
 
   const form = useForm<ActivityFormValues>({
     resolver: zodResolver(activitySchema),
     defaultValues: {
-      activityName: undefined,
+      activityType: undefined,
       area: 0,
       pesticideUsed: '',
       pesticideAmount: 0,
@@ -163,118 +142,61 @@ export function CarbonFootprintPage() {
   });
 
   const {
-    register,
     handleSubmit,
     reset,
     control,
-    formState: { errors },
   } = form;
 
   const uploadImage = async (file: File, path: string): Promise<string> => {
     if (!file) return '';
     const storage = getStorage();
     const storageRef = ref(storage, path);
-    const uploadResult = await uploadBytes(storageRef, file);
-    return getDownloadURL(uploadResult.ref);
+    await uploadBytes(storageRef, file);
+    return getDownloadURL(storageRef);
   };
 
   const onSubmit = async (data: ActivityFormValues) => {
-    if (!user || !practices || !firestore) {
+    if (!user || !firestore) {
       toast({ variant: 'destructive', title: 'Error', description: 'User not logged in.' });
       return;
     }
     setIsSubmitting(true);
-
-    const selectedPractice = practices.find(p => p.name === data.activityName);
-    if (!selectedPractice) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Selected practice not found.' });
-      setIsSubmitting(false);
-      return;
-    }
+    const activityId = doc(collection(firestore, 'activities')).id; // Pre-generate ID
 
     try {
       toast({ title: 'Uploading images...', description: 'Please wait while we upload your evidence.' });
-      const timestamp = new Date().getTime();
-      const activityPhotoFile = data.activityPhoto?.[0];
-      const cropPhotoFile = data.cropPhoto?.[0];
-      const pesticidePhotoFile = data.pesticidePhoto?.[0];
-
-      const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
-        uploadImage(activityPhotoFile, `activities/${user.uid}/${timestamp}_activity.jpg`),
-        uploadImage(cropPhotoFile, `activities/${user.uid}/${timestamp}_crop.jpg`),
-        pesticidePhotoFile ? uploadImage(pesticidePhotoFile, `activities/${user.uid}/${timestamp}_pesticide.jpg`) : Promise.resolve(undefined),
-      ]);
       
-      toast({ title: 'Analyzing activity...', description: 'Our AI is verifying your submission. This may take a moment.' });
+      const photoUrls = await Promise.all([
+        uploadImage(data.activityPhoto?.[0], `proof/${user.uid}/${activityId}/activity.jpg`),
+        uploadImage(data.cropPhoto?.[0], `proof/${user.uid}/${activityId}/crop.jpg`),
+        data.pesticidePhoto?.[0] ? uploadImage(data.pesticidePhoto?.[0], `proof/${user.uid}/${activityId}/pesticide.jpg`) : Promise.resolve(null),
+      ]);
 
-      const aiInput = {
-        activityName: data.activityName,
+      const newActivity = {
+        userId: user.uid,
+        activityType: data.activityType,
         area: data.area,
-        practiceFactor: selectedPractice.baseFactor,
-        pesticideUsed: data.pesticideUsed,
-        pesticideAmount: data.pesticideAmount,
-        notes: data.notes,
-        activityPhotoUrl,
-        cropPhotoUrl,
-        pesticidePhotoUrl,
+        pesticideUsed: data.pesticideUsed || '',
+        pesticideAmount: data.pesticideAmount || 0,
+        notes: data.notes || '',
+        createdAt: serverTimestamp(),
+        status: 'Pending', // Status is pending until backend function runs
+        calculatedCredits: 0,
+        photoUrls: photoUrls.filter(url => url !== null) as string[],
       };
-
-      const aiResult = await calculateCarbonCredits(aiInput);
-      setResult(aiResult);
-      setIsResultOpen(true);
-
-      const activityRef = doc(collection(firestore, 'users', user.uid, 'activities'));
-      const suggestionRef = doc(collection(firestore, 'users', user.uid, 'suggestions'));
-      const userRef = doc(firestore, 'users', user.uid);
-
-      await runTransaction(firestore, async (transaction) => {
-        const newActivity: ActivityLog = {
-          id: activityRef.id,
-          userId: user.uid,
-          activityName: data.activityName,
-          date: serverTimestamp() as any, // Cast for RTK query type
-          area: data.area,
-          practiceFactor: selectedPractice.baseFactor,
-          pesticideUsed: data.pesticideUsed,
-          pesticideAmount: data.pesticideAmount,
-          notes: data.notes,
-          verificationStatus: aiResult.isApproved ? 'Verified' : 'Rejected',
-          activityPhotoUrl,
-          cropPhotoUrl,
-          pesticidePhotoUrl,
-          calculatedCredits: aiResult.estimatedCO2SavedKg,
-          rewardPoints: aiResult.rewardPoints,
-        };
-        transaction.set(activityRef, newActivity);
-
-        if (aiResult.reductionAdvice) {
-          const newSuggestion: Partial<Suggestion> = {
-            userId: user.uid,
-            relatedActivityId: activityRef.id,
-            suggestionText: aiResult.reductionAdvice,
-            createdAt: serverTimestamp() as any,
-          };
-          transaction.set(suggestionRef, newSuggestion);
-        }
-
-        if (aiResult.isApproved && aiResult.rewardPoints > 0) {
-          const userDoc = await transaction.get(userRef);
-          const currentCredits = userDoc.data()?.totalCarbonCredits || 0;
-          transaction.update(userRef, {
-            totalCarbonCredits: currentCredits + aiResult.rewardPoints,
-          });
-        }
-      });
+      
+      // Use addDocumentNonBlocking to write to the global activities collection
+      await addDocumentNonBlocking(collection(firestore, 'activities'), newActivity);
       
       toast({
-        title: `Activity ${aiResult.isApproved ? 'Verified' : 'Rejected'}`,
-        description: `You've been awarded ${aiResult.rewardPoints} credits.`,
+        title: 'Activity Logged!',
+        description: 'Your activity is being processed. Credits and advice will appear shortly.',
       });
 
       reset();
     } catch (error) {
       console.error('Failed to log activity:', error);
-      toast({ variant: 'destructive', title: 'Submission Error', description: 'Could not process activity. Please try again.' });
+      toast({ variant: 'destructive', title: 'Submission Error', description: 'Could not log activity. Please try again.' });
     } finally {
       setIsSubmitting(false);
     }
@@ -304,7 +226,7 @@ export function CarbonFootprintPage() {
                 </p>
               </div>
               <div className="text-center">
-                {isLeaderboardLoading ? (
+                {isProfileLoading ? (
                   <Skeleton className="h-8 w-16 mx-auto" />
                 ) : (
                   <p className="text-3xl font-bold">
@@ -323,7 +245,9 @@ export function CarbonFootprintPage() {
             </CardHeader>
             <CardContent>
               {isLeaderboardLoading ? (
-                <Skeleton className="h-12 w-full" />
+                <div className="space-y-2">
+                    {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-6 w-full" />)}
+                </div>
               ) : (
                 <div className="space-y-2">
                   {leaderboard?.map(entry => (
@@ -349,123 +273,20 @@ export function CarbonFootprintPage() {
                   <Leaf /> Log New Activity
                 </CardTitle>
                 <CardDescription>
-                  Record an activity to get it verified by our AI and earn
-                  carbon credits.
+                  Record an activity to get it verified and earn carbon credits.
                 </CardDescription>
               </CardHeader>
               <form onSubmit={handleSubmit(onSubmit)}>
                 <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>Activity Type</Label>
-                    <Controller
-                      control={control}
-                      name="activityName"
-                      render={({ field }) => (
-                        <Select
-                          onValueChange={field.onChange}
-                          value={field.value}
-                          disabled={arePracticesLoading || isSubmitting}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select a practice..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {practices?.map(p => (
-                              <SelectItem key={p.id} value={p.name}>
-                                {p.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                    {errors.activityName && (
-                      <p className="text-sm text-destructive">
-                        {errors.activityName.message}
-                      </p>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="area">
-                      Area ({userProfile?.unitSystem === 'metric' ? 'Hectares' : 'Acres'})
-                    </Label>
-                    <Input
-                      id="area"
-                      type="number"
-                      step="0.1"
-                      {...register('area')}
-                      placeholder="e.g., 10.5"
-                      disabled={isSubmitting}
-                    />
-                    {errors.area && (
-                      <p className="text-sm text-destructive">
-                        {errors.area.message}
-                      </p>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="pesticideUsed">
-                      Pesticide Used (optional)
-                    </Label>
-                    <Input
-                      id="pesticideUsed"
-                      {...register('pesticideUsed')}
-                      placeholder="e.g., Neem Oil, Glysophate"
-                      disabled={isSubmitting}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="pesticideAmount">
-                      Pesticide Amount (L/kg, optional)
-                    </Label>
-                    <Input
-                      id="pesticideAmount"
-                      type="number"
-                      step="0.1"
-                      {...register('pesticideAmount')}
-                      placeholder="e.g., 2.5"
-                      disabled={isSubmitting}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="notes">Additional Notes (optional)</Label>
-                    <Textarea
-                      id="notes"
-                      {...register('notes')}
-                      placeholder="e.g., Applied after heavy rainfall."
-                      disabled={isSubmitting}
-                    />
-                  </div>
-
-                  <ImageUploadField
-                    control={control}
-                    name="activityPhoto"
-                    label="Photo of Activity"
-                    disabled={isSubmitting}
-                  />
-                  <ImageUploadField
-                    control={control}
-                    name="cropPhoto"
-                    label="Photo of Crop"
-                    disabled={isSubmitting}
-                  />
-                  <ImageUploadField
-                    control={control}
-                    name="pesticidePhoto"
-                    label="Photo of Pesticide / Receipt (optional)"
-                    disabled={isSubmitting}
-                    required={false}
-                  />
+                  <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
                 </CardContent>
                 <CardFooter>
                   <Button
                     type="submit"
-                    disabled={isSubmitting || arePracticesLoading}
+                    disabled={isSubmitting}
                     className="w-full"
                   >
-                    {isSubmitting
-                      ? 'Analyzing with AI...'
-                      : 'Submit for Verification'}
+                    {isSubmitting ? 'Logging Activity...' : 'Log Activity & Get Advice'}
                   </Button>
                 </CardFooter>
               </form>
@@ -479,7 +300,7 @@ export function CarbonFootprintPage() {
                   <Lightbulb /> AI Suggestions
                 </CardTitle>
                 <CardDescription>
-                  Personalized tips to improve your carbon score.
+                  Personalized tips to improve your carbon score, updated in real-time.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -498,9 +319,7 @@ export function CarbonFootprintPage() {
                         <p className="text-xs text-muted-foreground mt-1">
                           Received{' '}
                           {suggestion.createdAt
-                            ? formatDistanceToNow(suggestion.createdAt.toDate(), {
-                                addSuffix: true,
-                              })
+                            ? formatDistanceToNow(suggestion.createdAt.toDate(), { addSuffix: true })
                             : 'just now'}
                         </p>
                       </div>
@@ -551,56 +370,39 @@ export function CarbonFootprintPage() {
                       recentActivities.map(activity => (
                         <TableRow key={activity.id}>
                           <TableCell className="font-medium">
-                            <div>{activity.activityName}</div>
+                            <div>{activity.activityType}</div>
                             <div className="text-xs text-muted-foreground">
-                              {activity.date
-                                ? format(activity.date.toDate(), 'PP')
+                              {activity.createdAt
+                                ? format(activity.createdAt.toDate(), 'PP')
                                 : '...'}
                             </div>
                           </TableCell>
                           <TableCell>
                             <Badge
                               variant={
-                                activity.verificationStatus === 'Verified'
-                                  ? 'secondary'
-                                  : activity.verificationStatus === 'Rejected'
-                                  ? 'destructive'
-                                  : 'outline'
+                                activity.status === 'Approved' ? 'secondary' : activity.status === 'Rejected' ? 'destructive' : 'outline'
                               }
                               className="flex items-center gap-1.5"
                             >
-                              {activity.verificationStatus === 'Verified' && (
-                                <CheckCircle className="w-3 h-3" />
-                              )}
-                              {activity.verificationStatus === 'Pending' && (
-                                <Clock className="w-3 h-3" />
-                              )}
-                              {activity.verificationStatus === 'Rejected' && (
-                                <XCircle className="w-3 h-3" />
-                              )}
-                              {activity.verificationStatus}
+                              {activity.status === 'Approved' && <CheckCircle className="w-3 h-3" />}
+                              {activity.status === 'Pending' && <Clock className="w-3 h-3 animate-spin" />}
+                              {activity.status === 'Rejected' && <XCircle className="w-3 h-3" />}
+                              {activity.status}
                             </Badge>
                           </TableCell>
                           <TableCell
                             className={cn(
                               'text-right font-semibold',
-                              (activity.rewardPoints ?? 0) > 0
-                                ? 'text-green-600'
-                                : 'text-muted-foreground'
+                              (activity.calculatedCredits ?? 0) > 0 ? 'text-green-600' : 'text-muted-foreground'
                             )}
                           >
-                            {(activity.rewardPoints ?? 0) > 0
-                              ? `+${activity.rewardPoints}`
-                              : activity.rewardPoints ?? '...'}
+                            {(activity.calculatedCredits ?? 0) > 0 ? `+${activity.calculatedCredits}` : activity.calculatedCredits ?? '...'}
                           </TableCell>
                         </TableRow>
                       ))
                     ) : (
                       <TableRow>
-                        <TableCell
-                          colSpan={4}
-                          className="h-24 text-center text-muted-foreground"
-                        >
+                        <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
                           Your recent activities will appear here.
                         </TableCell>
                       </TableRow>
@@ -612,48 +414,54 @@ export function CarbonFootprintPage() {
           </div>
         </div>
       </div>
-      <Dialog open={isResultOpen} onOpenChange={setIsResultOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className={cn("flex items-center gap-2 text-2xl", result?.isApproved ? 'text-green-600' : 'text-destructive')}>
-                {result?.isApproved ? <CheckCircle /> : <XCircle />}
-                Activity {result?.isApproved ? 'Approved' : 'Rejected'}
-            </DialogTitle>
-            <DialogDescription>
-                Here is the summary of the AI verification for your activity.
-            </DialogDescription>
-          </DialogHeader>
-          {result && (
-              <div className="space-y-4">
-                  <div>
-                      <h3 className="font-semibold text-lg">Verification Details</h3>
-                      <p className="text-sm text-muted-foreground">{result.verificationDetails}</p>
-                  </div>
-                  <div>
-                      <h3 className="font-semibold text-lg">Climate Impact Analysis</h3>
-                      <p className="text-sm text-muted-foreground">{result.climateImpactAnalysis}</p>
-                  </div>
-                   <div className="p-4 bg-accent/20 rounded-lg">
-                      <h3 className="font-semibold text-lg flex items-center gap-2 text-accent-foreground"><Sparkles className="w-5 h-5 text-accent" /> AI Advice</h3>
-                      <p className="text-sm text-accent-foreground/90">{result.reductionAdvice}</p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4 pt-4">
-                      <div className="text-center p-3 bg-muted rounded-md">
-                          <p className="text-2xl font-bold">{result.estimatedCO2SavedKg.toFixed(2)}</p>
-                          <p className="text-xs text-muted-foreground">Est. CO2 Saved (kg)</p>
-                      </div>
-                      <div className="text-center p-3 bg-muted rounded-md">
-                          <p className="text-2xl font-bold text-green-600">+{result.rewardPoints}</p>
-                          <p className="text-xs text-muted-foreground">Reward Points</p>
-                      </div>
-                  </div>
-              </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </>
   );
 }
+
+const ActivityFormFields = ({ control, isSubmitting, practices }: { control: any, isSubmitting: boolean, practices: CarbonPractice[] }) => {
+    const {formState: { errors }, register} = useFormContext();
+    return (
+        <>
+            <div className="space-y-2">
+                <Label>Activity Type</Label>
+                <Controller
+                    control={control}
+                    name="activityType"
+                    render={({ field }) => (
+                    <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting}>
+                        <SelectTrigger><SelectValue placeholder="Select a practice..." /></SelectTrigger>
+                        <SelectContent>
+                        {practices?.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
+                        </SelectContent>
+                    </Select>
+                    )}
+                />
+                {errors.activityType && <p className="text-sm text-destructive">{errors.activityType.message as string}</p>}
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="area">Area (Hectares)</Label>
+                <Input id="area" type="number" step="0.1" {...register('area')} placeholder="e.g., 10.5" disabled={isSubmitting} />
+                {errors.area && <p className="text-sm text-destructive">{errors.area.message as string}</p>}
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="pesticideUsed">Pesticide Used (optional)</Label>
+                <Input id="pesticideUsed" {...register('pesticideUsed')} placeholder="e.g., Neem Oil, Glysophate" disabled={isSubmitting} />
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="pesticideAmount">Pesticide Amount (L/kg, optional)</Label>
+                <Input id="pesticideAmount" type="number" step="0.1" {...register('pesticideAmount')} placeholder="e.g., 2.5" disabled={isSubmitting} />
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="notes">Additional Notes (optional)</Label>
+                <Textarea id="notes" {...register('notes')} placeholder="e.g., Applied after heavy rainfall." disabled={isSubmitting} />
+            </div>
+            <ImageUploadField control={control} name="activityPhoto" label="Photo of Activity" disabled={isSubmitting} />
+            <ImageUploadField control={control} name="cropPhoto" label="Photo of Crop" disabled={isSubmitting} />
+            <ImageUploadField control={control} name="pesticidePhoto" label="Photo of Pesticide / Receipt (optional)" disabled={isSubmitting} required={false} />
+        </>
+    )
+}
+
 
 const ImageUploadField = ({
   name,
@@ -662,7 +470,7 @@ const ImageUploadField = ({
   disabled,
   required = true,
 }: {
-  name: keyof ActivityFormValues;
+  name: string;
   control: any;
   label: string;
   disabled: boolean;
@@ -671,25 +479,21 @@ const ImageUploadField = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const files = useWatch({ control, name });
   const hasFile = files && files.length > 0;
-
-  const handleButtonClick = () => {
-    fileInputRef.current?.click();
-  };
+  const { formState: { errors } } = useFormContext();
+  const error = errors[name];
 
   return (
     <Controller
       control={control}
       name={name}
-      render={({ field: { onChange, onBlur, value, ref }, fieldState: { error } }) => (
+      render={({ field: { onChange, onBlur, value } }) => (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor={name} className={cn(disabled && 'text-muted-foreground')}>
               {label}
             </Label>
             {hasFile ? (
-              <Badge variant="secondary" className="border-green-500 text-green-600">
-                Uploaded
-              </Badge>
+              <Badge variant="secondary" className="border-green-500 text-green-600">Uploaded</Badge>
             ) : required ? (
               <Badge variant="outline">Required</Badge>
             ) : (
@@ -710,21 +514,18 @@ const ImageUploadField = ({
             type="button"
             variant="outline"
             size="sm"
-            onClick={handleButtonClick}
+            onClick={() => fileInputRef.current?.click()}
             className="w-full"
             disabled={disabled}
           >
             <Upload className="mr-2 h-4 w-4" />
             {hasFile ? 'Change file' : 'Choose file'}
           </Button>
-          {hasFile && (
-            <p className="text-xs text-muted-foreground truncate">
-              Selected: {value[0].name}
-            </p>
-          )}
+          {hasFile && <p className="text-xs text-muted-foreground truncate">Selected: {value[0].name}</p>}
           {error && <p className="text-sm text-destructive">{error.message as string}</p>}
         </div>
       )}
     />
   );
 };
+    

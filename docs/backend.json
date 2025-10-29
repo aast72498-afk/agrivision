@@ -8,7 +8,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the UserProfile entity."
+          "description": "Unique identifier for the UserProfile entity, typically the user's UID."
         },
         "userId": {
           "type": "string",
@@ -25,6 +25,10 @@
         "location": {
           "type": "string",
           "description": "The location of the user's farm."
+        },
+        "district": {
+            "type": "string",
+            "description": "User's district for leaderboard filtering."
         },
         "phone": {
           "type": "string",
@@ -50,20 +54,13 @@
           "type": "boolean",
           "description": "Indicates whether push notifications are enabled for the user."
         },
-        "farmingPractices": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "List of climate-smart farming practices adopted by the user."
-        },
         "totalCarbonCredits": {
           "type": "number",
-          "description": "Total carbon credits earned by the user."
+          "description": "The sum of all approved credits for the user."
         },
         "rank": {
             "type": "number",
-            "description": "The user's rank on the leaderboard."
+            "description": "User's current rank on the leaderboard."
         },
         "lastUpdated": {
           "type": "string",
@@ -266,103 +263,63 @@
       "type": "object",
       "description": "Represents a log of a farmer's climate-smart activity.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the ActivityLog entry."
-        },
         "userId": {
           "type": "string",
-          "description": "The ID of the user who logged the activity."
+          "description": "The uid of the user who logged the activity."
         },
-        "activityName": {
+        "activityType": {
           "type": "string",
-          "description": "Name of the logged activity (e.g., 'Organic Fertilizer Application')."
-        },
-        "date": {
-          "type": "string",
-          "format": "date-time",
-          "description": "The timestamp when the activity was logged."
+          "description": "e.g., 'Zero Tillage', 'Compost Application'."
         },
         "area": {
           "type": "number",
-          "description": "The area over which the activity was performed."
-        },
-        "practiceFactor": {
-            "type": "number",
-            "description": "The base factor for the practice."
+          "description": "Area in hectares (if applicable)."
         },
         "pesticideUsed": {
           "type": "string",
-          "description": "The name of the pesticide used, if any."
+          "description": "e.g., 'Neem Oil'."
         },
         "pesticideAmount": {
           "type": "number",
-          "description": "The amount of pesticide used."
+          "description": "Amount (if applicable)."
         },
         "notes": {
           "type": "string",
-          "description": "Additional notes from the farmer."
+          "description": "Additional user notes."
         },
-        "verificationStatus": {
+        "createdAt": {
           "type": "string",
-          "enum": ["Pending", "Verified", "Rejected"],
+          "format": "date-time",
+          "description": "When the activity was logged."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Approved", "Rejected"],
           "description": "The verification status of the logged activity."
         },
         "calculatedCredits": {
           "type": "number",
-          "description": "The credits calculated by the AI model."
+          "description": "The carbon credits calculated for this specific activity."
         },
-        "rewardPoints": {
-          "type": "number",
-          "description": "Points or credits awarded for this activity."
+        "photoUrls": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          },
+          "description": "URLs to the images in Firebase Storage."
         },
-        "pesticidePhotoUrl": {
-          "type": "string",
-          "format": "uri",
-          "description": "URL of the uploaded pesticide photo."
-        },
-        "cropPhotoUrl": {
-          "type": "string",
-          "format": "uri",
-          "description": "URL of the uploaded crop photo."
-        },
-        "activityPhotoUrl": {
-          "type": "string",
-          "format": "uri",
-          "description": "URL of the uploaded activity photo."
+        "advice": {
+            "type": "string",
+            "description": "AI-generated advice related to this activity."
         }
       },
       "required": [
-        "id",
         "userId",
-        "activityName",
-        "date"
+        "activityType",
+        "createdAt",
+        "status"
       ]
-    },
-    "CarbonPractice": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "CarbonPractice",
-      "type": "object",
-      "description": "Defines a climate-smart practice and its associated factors for carbon credit calculation.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the practice (e.g., 'organic-farming')."
-        },
-        "name": {
-          "type": "string",
-          "description": "The display name of the practice (e.g., 'Organic Farming')."
-        },
-        "baseFactor": {
-          "type": "number",
-          "description": "The base factor for CO2 reduction calculation for this practice."
-        },
-        "unit": {
-          "type": "string",
-          "description": "The unit for the base factor (e.g., 'kg_co2_per_acre')."
-        }
-      },
-      "required": ["id", "name", "baseFactor", "unit"]
     },
     "Suggestion": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -372,23 +329,27 @@
         "properties": {
             "userId": {
                 "type": "string",
-                "description": "The ID of the user receiving the suggestion."
+                "description": "The uid of the user this suggestion is for."
             },
             "relatedActivityId": {
                 "type": "string",
-                "description": "The ID of the activity that triggered this suggestion."
+                "description": "The document ID from the activities collection that triggered this suggestion."
             },
             "suggestionText": {
                 "type": "string",
-                "description": "The content of the AI-generated suggestion."
+                "description": "The full text response from the Gemini API."
             },
             "createdAt": {
                 "type": "string",
                 "format": "date-time",
-                "description": "The timestamp when the suggestion was created."
+                "description": "When the suggestion was generated."
+            },
+            "isRead": {
+                "type": "boolean",
+                "description": "For building a notification system."
             }
         },
-        "required": ["userId", "relatedActivityId", "suggestionText", "createdAt"]
+        "required": ["userId", "relatedActivityId", "suggestionText", "createdAt", "isRead"]
     }
   },
   "auth": {
@@ -410,7 +371,7 @@
           "params": [
             {
               "name": "userId",
-              "description": "The unique ID of the user."
+              "description": "The unique ID of the user (uid from Auth)."
             }
           ]
         }
@@ -488,26 +449,23 @@
         }
       },
       {
-        "path": "/users/{userId}/activities/{activityId}",
+        "path": "/activities/{activityId}",
         "definition": {
           "entityName": "ActivityLog",
           "schema": {
             "$ref": "#/backend/entities/ActivityLog"
           },
-          "description": "Stores logs of climate-smart activities for each user, triggering backend functions.",
+          "description": "Stores logs of climate-smart activities for all users. Triggers backend functions for processing.",
           "params": [
-            {
-              "name": "userId",
-              "description": "The unique ID of the user."
-            },
             {
               "name": "activityId",
               "description": "The unique ID for the activity log."
             }
           ]
-        },
+        }
+      },
       {
-        "path": "/users/{userId}/suggestions/{suggestionId}",
+        "path": "/suggestions/{suggestionId}",
         "definition": {
           "entityName": "Suggestion",
           "schema": {
@@ -516,35 +474,13 @@
           "description": "Stores AI-generated suggestions for each user.",
           "params": [
             {
-              "name": "userId",
-              "description": "The unique ID of the user."
-            },
-            {
               "name": "suggestionId",
               "description": "The unique ID for the suggestion."
             }
           ]
         }
       }
-      },
-      {
-        "path": "/carbonPractices/{practiceId}",
-        "definition": {
-          "entityName": "CarbonPractice",
-          "schema": {
-            "$ref": "#/backend/entities/CarbonPractice"
-          },
-          "description": "Stores the configuration for different carbon-saving practices.",
-          "params": [
-            {
-              "name": "practiceId",
-              "description": "The unique ID for the carbon practice."
-            }
-          ]
-        }
-      }
-    ],
-    "reasoning": "The Firestore data structure is designed for a scalable, event-driven architecture. User-specific data is nested for security. A new public `leaderboard` collection is introduced to securely display ranked users without exposing private data. The `activities` collection triggers backend Cloud Functions for processing. A new `suggestions` collection stores AI feedback, allowing the frontend to listen for real-time updates."
+    ]
   }
 }
 

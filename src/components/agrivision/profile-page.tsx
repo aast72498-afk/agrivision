@@ -24,6 +24,7 @@ const profileSchema = z.object({
   fullName: z.string().min(1, 'Full name is required'),
   farmName: z.string().min(1, 'Farm name is required'),
   location: z.string().min(1, 'Location is required'),
+  district: z.string().min(1, 'District is required for leaderboard ranking.'),
   phone: z.string().min(1, 'Phone number is required'),
   farmSize: z.coerce.number().positive('Farm size must be a positive number'),
   unitSystem: z.enum(['metric', 'imperial']),
@@ -52,6 +53,7 @@ export function ProfilePage() {
       fullName: '',
       farmName: '',
       location: '',
+      district: '',
       phone: '',
       farmSize: 0,
       unitSystem: 'metric',
@@ -61,7 +63,7 @@ export function ProfilePage() {
     },
   });
 
-  const { register, handleSubmit, reset, control, formState: { isDirty, isSubmitting } } = form;
+  const { register, handleSubmit, reset, control, formState: { isDirty, isSubmitting, errors } } = form;
 
   useEffect(() => {
     if (userProfile) {
@@ -69,16 +71,23 @@ export function ProfilePage() {
         ...userProfile,
         fullName: userProfile.fullName ?? user?.displayName ?? '',
       });
+    } else if (user) {
+        reset({
+            fullName: user.displayName ?? '',
+            email: user.email ?? '',
+        } as any);
     }
   }, [userProfile, user, reset]);
 
   const onSubmit = async (data: ProfileFormValues) => {
-    if (!userProfileRef) return;
+    if (!userProfileRef || !user) return;
     
     setDocumentNonBlocking(userProfileRef, {
         ...data,
-        userId: user?.uid,
-        id: userProfile?.id ?? user?.uid, // Keep existing ID or use user ID
+        userId: user.uid,
+        id: userProfile?.id ?? user.uid,
+        email: user.email,
+        displayName: data.fullName,
     }, { merge: true });
 
     toast({ title: 'Success', description: 'Your profile has been updated.' });
@@ -102,10 +111,12 @@ export function ProfilePage() {
               <div className="space-y-2">
                 <Label htmlFor="fullName">Full Name</Label>
                 <Input id="fullName" {...register('fullName')} />
+                {errors.fullName && <p className="text-sm text-destructive">{errors.fullName.message}</p>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="farmName">Farm Name</Label>
                 <Input id="farmName" {...register('farmName')} />
+                {errors.farmName && <p className="text-sm text-destructive">{errors.farmName.message}</p>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
@@ -114,14 +125,22 @@ export function ProfilePage() {
               <div className="space-y-2">
                 <Label htmlFor="phone">Phone</Label>
                 <Input id="phone" type="tel" {...register('phone')} />
+                {errors.phone && <p className="text-sm text-destructive">{errors.phone.message}</p>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="location">Location</Label>
-                <Input id="location" {...register('location')} />
+                <Input id="location" {...register('location')} placeholder="e.g., Anytown, State" />
+                 {errors.location && <p className="text-sm text-destructive">{errors.location.message}</p>}
+              </div>
+               <div className="space-y-2">
+                <Label htmlFor="district">District</Label>
+                <Input id="district" {...register('district')} placeholder="e.g., Pune" />
+                {errors.district && <p className="text-sm text-destructive">{errors.district.message}</p>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="farmSize">Farm Size (Acres)</Label>
                 <Input id="farmSize" type="number" {...register('farmSize')} />
+                {errors.farmSize && <p className="text-sm text-destructive">{errors.farmSize.message}</p>}
               </div>
             </CardContent>
           </Card>
@@ -167,8 +186,7 @@ export function ProfilePage() {
                     )} />
                   </div>
                   <div className="flex items-center justify-between p-3 rounded-md border">
-                    <Label htmlFor="email-notifications">Email Notifications</Label>
-                     <Controller control={control} name="emailNotificationsEnabled" render={({ field }) => (
+                    <Label htmlFor="email-notifications">Email Notifications</Label>                     <Controller control={control} name="emailNotificationsEnabled" render={({ field }) => (
                         <Switch id="email-notifications" checked={field.value} onCheckedChange={field.onChange} />
                     )} />
                   </div>
@@ -192,3 +210,5 @@ export function ProfilePage() {
     </TooltipProvider>
   );
 }
+
+    
