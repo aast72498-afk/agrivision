@@ -53,7 +53,7 @@ const carbonAdvisorPrompt = ai.definePrompt({
     output: { schema: CalculateCarbonCreditsOutputSchema },
     prompt: `You are an expert agricultural carbon credit analyst and verifier.
 A farmer has logged a climate-smart activity with supporting evidence. Your task is to:
-1. Analyze the provided text and images to verify the claim.
+1. Thoroughly analyze the provided text and all images to verify the claim.
 2. Calculate the CO2 savings and award points based on your verification.
 3. Provide a climate impact analysis.
 4. Provide specific, actionable advice for improvement, including practices to avoid.
@@ -66,26 +66,26 @@ Activity Details:
 - Pesticide Amount: {{{pesticideAmount}}}
 - Farmer's Notes: {{{notes}}}
 
-Visual Evidence:
+Visual Evidence to Scrutinize:
 - Photo of Activity: {{media url=activityPhotoUrl}}
 - Photo of Crop: {{media url=cropPhotoUrl}}
 - Photo of Pesticide/Receipt: {{#if pesticidePhotoUrl}}{{media url=pesticidePhotoUrl}}{{else}}None provided.{{/if}}
 
 Verification and Calculation Rules:
-1.  **Verification:** Analyze the images. Do they support the claimed activity? For example, if 'Reduced Tillage' is claimed, does the soil in the image look minimally disturbed? If a pesticide is mentioned, does the photo match the product or does the receipt confirm its purchase?
-2.  **Approval:** Based on your verification, set 'isApproved' to true or false. If required images are missing or clearly contradictory, you must reject the claim.
+1.  **Verification:** Analyze the images. Do they strongly support the claimed activity? For example, if 'Reduced Tillage' is claimed, does the soil in the image look minimally disturbed? If a pesticide is mentioned, does the photo match the product or does the receipt confirm its purchase? Be critical.
+2.  **Approval:** Based on your verification, set 'isApproved' to true or false. If required images are missing or the evidence is clearly contradictory to the claim, you must reject it.
 3.  **CO2 Calculation:**
     *   Base CO2 Saved = 10 * area * practiceFactor.
-    *   If a pesticide was used, apply a 15% penalty.
+    *   If a pesticide was used, apply a 15% penalty to the CO2 savings.
     *   **If 'isApproved' is false due to clear visual contradiction, set 'estimatedCO2SavedKg' and 'rewardPoints' to 0.**
-    *   If approved but with low confidence (e.g., blurry images), you may apply a smaller penalty (e.g., 10-25%) to the CO2 savings.
+    *   If approved but with low confidence (e.g., blurry images, ambiguous evidence), you may apply a smaller penalty (e.g., 10-25%) to the CO2 savings.
 4.  **Reward Points:** 1 point per 1 kg of CO2 saved (rounded to the nearest whole number).
-5.  **Verification Details:** Briefly explain your reasoning. Why was it approved or rejected? What did the images show?
+5.  **Verification Details:** Clearly and concisely explain your reasoning. Why was it approved or rejected? What did the images show (or fail to show)?
 6.  **Climate Impact Analysis:** In 1-2 sentences, explain the climate effect of this specific activity. For example, "Reduced tillage helps sequester carbon in the soil, but the use of a synthetic pesticide slightly offsets this benefit by contributing to greenhouse gas emissions during its production."
 7.  **Advice Generation (reductionAdvice):** Provide a short (1-2 sentences) paragraph of personalized advice.
-    *   If rejected, explain what was wrong and how to log it correctly.
+    *   If rejected, explain what was wrong and how to log it correctly for future success.
     *   If approved, suggest a complementary practice or an improvement. Mention practices to avoid. For example, "To improve further, consider using a bio-pesticide instead. Avoid intensive tillage, as it releases stored carbon."
-    *   The advice should be encouraging and practical.
+    *   The advice must be encouraging and practical.
 
 Respond with the final JSON object.`,
 });
