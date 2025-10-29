@@ -21,6 +21,8 @@ import { Skeleton } from '../ui/skeleton';
 import practicesData from '@/lib/carbon-practices.json';
 import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from '@/components/ui/alert-dialog';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 
 const activitySchema = z.object({
@@ -82,7 +84,6 @@ export function CarbonFootprintPage() {
             getFileAsDataUri(data.pesticidePhoto),
         ]);
 
-        // 1. Call the AI flow directly
         const result = await calculateCarbonCredits({
             userId: user.uid,
             activityType: data.activityType,
@@ -98,54 +99,77 @@ export function CarbonFootprintPage() {
         setAnalysisResult(result);
         setIsResultOpen(true);
         
-        // 2. Save everything to Firestore in a batch
         const batch = writeBatch(firestore);
         
-        const activityRef = doc(collection(firestore, 'activities'));
-        batch.set(activityRef, {
+        const activityData = {
             userId: user.uid,
             activityType: data.activityType,
             area: data.area || null,
             pesticideUsed: data.pesticideUsed || null,
             pesticideAmount: data.pesticideAmount || null,
-            notes: data.notes || null,
             photoUrls: [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl].filter(Boolean),
             status: result.isApproved ? 'Approved' : 'Rejected',
             createdAt: serverTimestamp(),
             calculatedCredits: result.estimatedCO2SavedKg,
             advice: result.reductionAdvice
-        });
+        };
+        const activityRef = doc(collection(firestore, 'activities'));
+        batch.set(activityRef, activityData);
         
-        const suggestionRef = doc(collection(firestore, 'suggestions'));
-        batch.set(suggestionRef, {
+        const suggestionData = {
             userId: user.uid,
             relatedActivityId: activityRef.id,
             suggestionText: result.climateImpactAnalysis,
             createdAt: serverTimestamp(),
             isRead: false
-        });
-
+        };
+        const suggestionRef = doc(collection(firestore, 'suggestions'));
+        batch.set(suggestionRef, suggestionData);
+        
+        let profileUpdateData: { totalCarbonCredits: number } | null = null;
         if (result.isApproved && userProfileRef) {
             const currentCredits = userProfile?.totalCarbonCredits || 0;
-            batch.update(userProfileRef, {
+            profileUpdateData = {
                 totalCarbonCredits: currentCredits + result.estimatedCO2SavedKg
-            });
+            };
+            batch.update(userProfileRef, profileUpdateData);
         }
 
-        await batch.commit();
+        // The batch.commit() is NOT awaited. Instead, we chain a .catch() block.
+        batch.commit()
+            .then(() => {
+                toast({
+                    title: 'Activity Processed & Saved!',
+                    description: `You've earned ${result.estimatedCO2SavedKg.toFixed(2)} credits.`,
+                });
+                reset();
+            })
+            .catch(async (serverError) => {
+                // On failure, we construct and emit the detailed error.
+                // We create a representative payload of what the batch tried to do.
+                const batchPayload = {
+                    activity: activityData,
+                    suggestion: suggestionData,
+                    profileUpdate: profileUpdateData,
+                };
 
-        toast({
-            title: 'Activity Processed & Saved!',
-            description: `You've earned ${result.estimatedCO2SavedKg.toFixed(2)} credits.`,
-        });
-        reset();
+                const permissionError = new FirestorePermissionError({
+                    // We report the error on the 'activities' collection as it's the primary write.
+                    path: activityRef.path,
+                    operation: 'write', // 'write' covers create/set/update in a batch
+                    requestResourceData: batchPayload,
+                });
+        
+                // Emit the error for the global listener to catch and display.
+                errorEmitter.emit('permission-error', permissionError);
+            });
 
     } catch (error) {
-        console.error("Error processing activity:", error);
+        console.error("Error during AI analysis or data preparation:", error);
         toast({
             variant: "destructive",
             title: "Analysis Failed",
-            description: "Could not process your activity. Please try again.",
+            description: "Could not process your activity before saving. Please try again.",
         });
     }
   };
@@ -349,3 +373,5 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
     </div>
   );
 };
+
+    
