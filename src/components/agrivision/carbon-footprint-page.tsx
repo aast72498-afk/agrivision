@@ -14,13 +14,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
-import type { ActivityLog, CarbonPractice, UserProfile } from '@/types';
-import { Upload, Coins, Trophy, Leaf } from 'lucide-react';
+import { doc, collection, serverTimestamp, writeBatch } from 'firebase/firestore';
+import type { CarbonPractice, UserProfile, CalculateCarbonCreditsOutput } from '@/types';
+import { Upload, Coins, Trophy, Leaf, Sparkles, CheckCircle, XCircle } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
 import practicesData from '@/lib/carbon-practices.json';
-import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { collection, serverTimestamp } from 'firebase/firestore';
+import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from '@/components/ui/alert-dialog';
+
 
 const activitySchema = z.object({
   activityType: z.string().min(1, 'Please select a practice.'),
@@ -41,6 +42,9 @@ export function CarbonFootprintPage() {
   const firestore = useFirestore();
   const practices: CarbonPractice[] = practicesData.practices;
 
+  const [analysisResult, setAnalysisResult] = useState<CalculateCarbonCreditsOutput | null>(null);
+  const [isResultOpen, setIsResultOpen] = useState(false);
+
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
   
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
@@ -51,12 +55,17 @@ export function CarbonFootprintPage() {
 
   const { handleSubmit, control, reset, formState: { isSubmitting } } = formMethods;
 
-  const getFileAsDataUri = (file: File): Promise<string> => {
+  const getFileAsDataUri = (fileList: FileList | undefined): Promise<string> => {
     return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
+        if (!fileList || fileList.length === 0) {
+            resolve('');
+            return;
+        }
+        const file = fileList[0];
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
     });
   };
 
@@ -67,12 +76,33 @@ export function CarbonFootprintPage() {
     }
 
     try {
-        const activityPhotoUrl = data.activityPhoto?.[0] ? await getFileAsDataUri(data.activityPhoto[0]) : '';
-        const cropPhotoUrl = data.cropPhoto?.[0] ? await getFileAsDataUri(data.cropPhoto[0]) : '';
-        const pesticidePhotoUrl = data.pesticidePhoto?.[0] ? await getFileAsDataUri(data.pesticidePhoto[0]) : '';
+        const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
+            getFileAsDataUri(data.activityPhoto),
+            getFileAsDataUri(data.cropPhoto),
+            getFileAsDataUri(data.pesticidePhoto),
+        ]);
 
-        const activityRef = collection(firestore, 'activities');
-        await addDocumentNonBlocking(activityRef, {
+        // 1. Call the AI flow directly
+        const result = await calculateCarbonCredits({
+            userId: user.uid,
+            activityType: data.activityType,
+            area: data.area,
+            pesticideUsed: data.pesticideUsed,
+            pesticideAmount: data.pesticideAmount,
+            notes: data.notes,
+            activityPhotoUrl,
+            cropPhotoUrl,
+            pesticidePhotoUrl,
+        });
+
+        setAnalysisResult(result);
+        setIsResultOpen(true);
+        
+        // 2. Save everything to Firestore in a batch
+        const batch = writeBatch(firestore);
+        
+        const activityRef = doc(collection(firestore, 'activities'));
+        batch.set(activityRef, {
             userId: user.uid,
             activityType: data.activityType,
             area: data.area || null,
@@ -80,24 +110,42 @@ export function CarbonFootprintPage() {
             pesticideAmount: data.pesticideAmount || null,
             notes: data.notes || null,
             photoUrls: [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl].filter(Boolean),
-            status: 'Pending',
+            status: result.isApproved ? 'Approved' : 'Rejected',
             createdAt: serverTimestamp(),
-            calculatedCredits: 0,
-            advice: 'Your activity is being processed. Advice will appear shortly.'
+            calculatedCredits: result.estimatedCO2SavedKg,
+            advice: result.reductionAdvice
+        });
+        
+        const suggestionRef = doc(collection(firestore, 'suggestions'));
+        batch.set(suggestionRef, {
+            userId: user.uid,
+            relatedActivityId: activityRef.id,
+            suggestionText: result.climateImpactAnalysis,
+            createdAt: serverTimestamp(),
+            isRead: false
         });
 
+        if (result.isApproved && userProfileRef) {
+            const currentCredits = userProfile?.totalCarbonCredits || 0;
+            batch.update(userProfileRef, {
+                totalCarbonCredits: currentCredits + result.estimatedCO2SavedKg
+            });
+        }
+
+        await batch.commit();
+
         toast({
-            title: 'Activity Logged!',
-            description: 'Your activity is being processed. Credits and advice will appear shortly.',
+            title: 'Activity Processed & Saved!',
+            description: `You've earned ${result.estimatedCO2SavedKg.toFixed(2)} credits.`,
         });
         reset();
 
     } catch (error) {
-        console.error("Error logging activity:", error);
+        console.error("Error processing activity:", error);
         toast({
             variant: "destructive",
-            title: "Submission Failed",
-            description: "Could not log your activity. Please try again.",
+            title: "Analysis Failed",
+            description: "Could not process your activity. Please try again.",
         });
     }
   };
@@ -128,14 +176,14 @@ export function CarbonFootprintPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Leaf /> Log a Climate-Smart Activity</CardTitle>
-                <CardDescription>Submit your activities to earn credits and get AI-powered advice.</CardDescription>
+                <CardDescription>Submit your activities to get instant AI-powered advice and earn credits.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 max-h-[60vh] overflow-y-auto pr-3">
                 <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
               </CardContent>
               <CardFooter>
                 <Button type="submit" disabled={isSubmitting} className="w-full">
-                  {isSubmitting ? 'Submitting...' : 'Log Activity & Get Advice'}
+                  {isSubmitting ? 'Analyzing...' : 'Log Activity & Get Instant Advice'}
                 </Button>
               </CardFooter>
             </Card>
@@ -148,15 +196,49 @@ export function CarbonFootprintPage() {
               <CardTitle>How it Works</CardTitle>
             </CardHeader>
             <CardContent className="text-muted-foreground space-y-4">
-                <p>1. <strong>Log Your Activity:</strong> Fill out the form on the left with details about a climate-smart practice you've performed.</p>
-                <p>2. <strong>Provide Proof:</strong> Upload a photo of the activity as proof. Optional photos for crops or materials can also be added.</p>
-                <p>3. <strong>AI Analysis:</strong> Our AI will analyze your submission and calculate the carbon credits you've earned.</p>
-                <p>4. <strong>Earn Credits:</strong> Once approved, the credits will be added to your total, and your rank will be updated.</p>
-                <p>Your recent activities and AI-generated advice will appear here once you've logged them.</p>
+                <p>1. <strong>Log Your Activity:</strong> Fill out the form with details and upload photo proof.</p>
+                <p>2. <strong>Instant Analysis:</strong> Our AI will analyze your submission in real-time.</p>
+                <p>3. <strong>Get Feedback:</strong> A pop-up will instantly show your earned credits, approval status, and custom advice.</p>
+                <p>4. <strong>Earn & Climb:</strong> Approved credits are automatically added to your total, and your rank is updated.</p>
             </CardContent>
           </Card>
         </div>
       </div>
+       {analysisResult && (
+        <AlertDialog open={isResultOpen} onOpenChange={setIsResultOpen}>
+          <AlertDialogContent className="max-w-lg">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2 text-2xl">
+                {analysisResult.isApproved 
+                    ? <CheckCircle className="text-green-500"/> 
+                    : <XCircle className="text-destructive"/>
+                }
+                Analysis Complete: {analysisResult.isApproved ? 'Approved' : 'Rejected'}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {analysisResult.verificationDetails}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="py-4 space-y-4 text-sm">
+                <div className="flex justify-between items-center bg-primary/10 p-3 rounded-lg">
+                    <span className="font-semibold text-primary">Carbon Credits Earned</span>
+                    <span className="font-bold text-lg text-primary">{analysisResult.estimatedCO2SavedKg.toFixed(2)} kg CO₂e</span>
+                </div>
+                 <div>
+                    <h4 className="font-semibold mb-1 flex items-center gap-2"><Sparkles className="w-4 h-4 text-accent" /> AI-Powered Advice</h4>
+                    <p className="text-muted-foreground bg-muted p-3 rounded-md">{analysisResult.reductionAdvice}</p>
+                 </div>
+                 <div>
+                    <h4 className="font-semibold mb-1">Climate Impact Analysis</h4>
+                    <p className="text-muted-foreground">{analysisResult.climateImpactAnalysis}</p>
+                 </div>
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogAction onClick={() => setIsResultOpen(false)}>Close</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }
@@ -231,7 +313,7 @@ const ActivityFormFields = ({ control, isSubmitting, practices }: { control: any
 
 
 const FileUploadField = ({ name, label, control, disabled }: { name: string, label: string, control: any, disabled: boolean }) => {
-  const { formState: { errors } } = useFormContext();
+  const { formState: { errors }, register } = useFormContext();
   const [fileName, setFileName] = useState('');
 
   return (
@@ -267,5 +349,3 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
     </div>
   );
 };
-
-    
