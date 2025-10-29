@@ -29,7 +29,6 @@ import {
   useDoc,
   useCollection,
   useMemoFirebase,
-  addDocumentNonBlocking,
 } from '@/firebase';
 import {
   collection,
