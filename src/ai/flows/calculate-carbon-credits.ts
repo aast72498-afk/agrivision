@@ -3,7 +3,8 @@
  * @fileOverview An AI flow to calculate carbon credits and provide reduction advice.
  *
  * This flow takes detailed farming activity information, including images,
- * calculates the carbon impact, and generates personalized advice for improvement.
+ * verifies the activity, calculates the carbon impact, and generates personalized advice.
+ * It is designed to be called directly from the client.
  */
 
 import { ai } from '@/ai/genkit';
@@ -17,8 +18,8 @@ const CalculateCarbonCreditsInputSchema = z.object({
   pesticideUsed: z.string().optional().describe('The name of the pesticide used, if any.'),
   pesticideAmount: z.number().optional().describe('The amount of pesticide used, if applicable.'),
   notes: z.string().optional().describe("Any additional notes from the farmer about the activity."),
-  activityPhotoUrl: z.string().url().optional().describe("A public URL to a photo of the activity being performed."),
-  cropPhotoUrl: z.string().url().optional().describe("A public URL to a photo of the relevant crop."),
+  activityPhotoUrl: z.string().url().describe("A public URL to a photo of the activity being performed."),
+  cropPhotoUrl: z.string().url().describe("A public URL to a photo of the relevant crop."),
   pesticidePhotoUrl: z.string().url().optional().describe("A public URL to a photo of the pesticide product used or a purchase receipt."),
 });
 export type CalculateCarbonCreditsInput = z.infer<typeof CalculateCarbonCreditsInputSchema>;
@@ -66,8 +67,8 @@ Activity Details:
 - Farmer's Notes: {{{notes}}}
 
 Visual Evidence:
-- Photo of Activity: {{#if activityPhotoUrl}}{{media url=activityPhotoUrl}}{{else}}None provided.{{/if}}
-- Photo of Crop: {{#if cropPhotoUrl}}{{media url=cropPhotoUrl}}{{else}}None provided.{{/if}}
+- Photo of Activity: {{media url=activityPhotoUrl}}
+- Photo of Crop: {{media url=cropPhotoUrl}}
 - Photo of Pesticide/Receipt: {{#if pesticidePhotoUrl}}{{media url=pesticidePhotoUrl}}{{else}}None provided.{{/if}}
 
 Verification and Calculation Rules:
