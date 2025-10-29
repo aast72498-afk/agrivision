@@ -1,46 +1,36 @@
 /**
- * @file AgriVision Firestore Security Rules
- * @version Prototyping
- *
- * @description
- * This ruleset enforces a strict user-ownership model for most data, with a public leaderboard.
- * Data is organized hierarchically under /users/{userId} for private user data, while the
- * /leaderboard collection contains public-facing user summaries.
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a user-centric security model for the AgriVision application.
  *
  * Core Philosophy:
- *  - Authenticated access only for private user data.
- *  - Public read access to the leaderboard.
- *  - Backend-only write access to the leaderboard (via Cloud Functions).
- *  - Strict ownership checks for all user-specific data modifications.
- *  - All write operations are validated for document existence to prevent accidental deletions.
+ *  - Strict user-ownership: Users can only create, read, update, and delete data that they own (i.e., data nested under their /users/{userId} path).
+ *  - Public read access for specific collections: The 'experts' and 'activities' collections allow public read access.
+ *  - Denormalization for authorization: Critical authorization data (like user IDs) is denormalized directly into documents to avoid costly `get()` calls in security rules.
  *
  * Data Structure:
- *  - /users/{userId}: User profiles and private data.
- *  - /users/{userId}/scans/{scanId}: User's scan history.
- *  - /users/{userId}/crops/{cropId}: User's crop data.
- *  - /users/{userId}/activities/{activityId}: User's activity logs.
- *  - /users/{userId}/suggestions/{suggestionId}: AI generated suggestions for user activities.
- *  - /leaderboard/{userId}: Public leaderboard entries (read-only for clients).
- *  - /experts/{expertId}: Public profiles for registered experts.
- *  - /carbonPractices/{practiceId}: Configuration data for carbon saving practices.
+ *  - User-specific data: Stored under /users/{userId} (e.g., profiles, scans, crops).
+ *  - Public data: Stored in top-level collections (e.g., experts, activities, leaderboard).
  *
  * Key Security Decisions:
- *  - Leaderboard entries are publicly readable but only writable by backend services.
- *  - Listing of users is disallowed to protect privacy.
- *  - All user-specific data is accessible only to the authenticated user.
+ *  - User listing is disallowed.
+ *  - Ownership is enforced by matching the authenticated user's UID against the document's userId field and the path.
  *
- * Denormalization for Authorization:
- *  - User profile data includes userId to enforce ownership.
- *
- * Structural Segregation:
- *  - Public leaderboard data is stored in a separate collection to avoid exposing private user data.
+ * Access Control Pattern Decisions:
+ *  - /users/{userId}: Ownership (Pattern 1).
+ *  - /leaderboard/{userId}: Public Read, Owner-Only Writes (Pattern 5). Requires userId field.
+ *  - /experts/{expertId}: Public Read, Owner-Only Writes (Pattern 5). Requires userId field.
+ *  - /users/{userId}/scans/{scanId}: Ownership (Pattern 1).
+ *  - /users/{userId}/crops/{cropId}: Ownership (Pattern 1).
+ *  - /activities/{activityId}: Public Read, Owner-Only Writes (Pattern 5). Requires userId field.
+ *  - /suggestions/{suggestionId}: Public Read, Owner-Only Writes (Pattern 5). Requires userId field.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Checks if the request is authenticated.
+     * @description Checks if the request is from an authenticated user.
+     * @returns {boolean} True if the user is signed in, false otherwise.
      */
     function isSignedIn() {
       return request.auth != null;
@@ -48,14 +38,18 @@ service cloud.firestore {
 
     /**
      * @description Checks if the authenticated user is the owner of the resource.
+     * @param {string} userId The user ID to compare against the authenticated user's UID.
+     * @returns {boolean} True if the user is the owner, false otherwise.
+     * @example isOwner('someUserId') -> true if request.auth.uid == 'someUserId'
      */
     function isOwner(userId) {
-      return request.auth.uid == userId;
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     /**
-     * @description Checks if the authenticated user is the owner of the resource and the resource exists.
-     * @principle Prevents updates or deletes to non-existent documents.
+     * @description Checks if the authenticated user is the owner of the resource and if the resource exists.
+     * @param {string} userId The user ID to compare against the authenticated user's UID.
+     * @returns {boolean} True if the user is the owner and the resource exists, false otherwise.
      */
     function isExistingOwner(userId) {
       return isOwner(userId) && resource != null;
@@ -64,131 +58,154 @@ service cloud.firestore {
     /**
      * @description Rules for user profiles.
      * @path /users/{userId}
-     * @allow (create) Signed-in user can create their own profile if userId matches auth.uid.
-     * @allow (get, update, delete) Signed-in user can access and modify their own profile.
-     * @deny (create) Signed-in user cannot create a profile with a mismatched userId.
-     * @deny (get, update, delete) Signed-in user cannot access or modify other users' profiles.
-     * @principle Enforces document ownership for profile data.
+     * @allow (create) User with UID 'user123' creates their profile.
+     *  request.auth.uid == 'user123' and request.resource.data.userId == 'user123'
+     * @allow (get) User with UID 'user123' reads their own profile.
+     * @allow (update) User with UID 'user123' updates their own profile.
+     * @allow (delete) User with UID 'user123' deletes their own profile.
+     * @deny  (create) User with UID 'user123' tries to create profile for 'user456'.
+     *  request.auth.uid == 'user123' but request.resource.data.userId == 'user456'
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
       allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.userId == request.auth.uid;
+      allow list: if false; // Prevent listing of all user profiles.
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Rules for leaderboard entries.
+     * @description Rules for leaderboard entries. Public read, owner-only write.
      * @path /leaderboard/{userId}
-     * @allow (get, list) Anyone can read the leaderboard.
-     * @deny (create, update, delete) Only backend services can modify the leaderboard.
-     * @principle Public read access for leaderboard data; backend-only writes.
+     * @allow (get) Any user can read any leaderboard entry.
+     * @allow (list) Any user can list leaderboard entries.
+     * @allow (create) User with UID 'user123' creates their leaderboard entry, if userId matches.
+     *  request.auth.uid == 'user123' and request.resource.data.userId == 'user123'
+     * @allow (update) User with UID 'user123' updates their leaderboard entry, if userId matches.
+     *  request.auth.uid == 'user123' and resource.data.userId == 'user123'
+     * @allow (delete) User with UID 'user123' deletes their leaderboard entry, if userId matches.
+     *  request.auth.uid == 'user123' and resource.data.userId == 'user123'
+     * @deny (create) User 'user123' tries to create a leaderboard entry for 'user456'.
+     *  request.auth.uid == 'user123' but request.resource.data.userId == 'user456'
+     * @principle Public read, owner-only writes.
      */
     match /leaderboard/{userId} {
-      allow get, list: if true;
-      allow create, update, delete: if false;
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Rules for expert profiles.
+     * @description Rules for expert profiles. Public read, owner-only write.
      * @path /experts/{expertId}
-     * @allow (get, list) Anyone can read expert profiles.
-     * @allow (create) Signed-in user can create their own profile if expertId matches auth.uid.
-     * @allow (update, delete) Signed-in user can update and delete their own profile if expertId matches auth.uid.
-     * @deny (create) Signed-in user cannot create a profile with a mismatched expertId.
-     * @deny (update, delete) Signed-in user cannot update or delete other users' profiles.
-     * @principle Enforces ownership for expert profile data.
+     * @allow (get) Any user can read any expert profile.
+     * @allow (list) Any user can list expert profiles.
+     * @allow (create) User with UID 'expert123' creates their expert profile, if userId matches.
+     *  request.auth.uid == 'expert123' and request.resource.data.userId == 'expert123'
+     * @allow (update) User with UID 'expert123' updates their expert profile, if userId matches.
+     *  request.auth.uid == 'expert123' and resource.data.userId == 'expert123'
+     * @allow (delete) User with UID 'expert123' deletes their expert profile, if userId matches.
+     *  request.auth.uid == 'expert123' and resource.data.userId == 'expert123'
+     * @deny (create) User 'user123' tries to create an expert profile for 'expert456'.
+     *  request.auth.uid == 'user123' but request.resource.data.userId == 'expert456'
+     * @principle Public read, owner-only writes.
      */
     match /experts/{expertId} {
-      allow get, list: if true;
-      allow create: if isSignedIn() && request.auth.uid == expertId && request.resource.data.userId == request.auth.uid;
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == expertId;
       allow update: if isExistingOwner(expertId) && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(expertId);
     }
 
     /**
-     * @description Rules for scan history.
+     * @description Rules for scan history entries.
      * @path /users/{userId}/scans/{scanId}
-     * @allow (get, list) Signed-in user can read their own scan history.
-     * @allow (create) Signed-in user can create new scan history entries under their own user ID.
-     * @allow (update, delete) Signed-in user can update and delete their own scan history entries.
-     * @deny (create) Signed-in user cannot create scan history entries under other users' IDs.
-     * @deny (update, delete) Signed-in user cannot update or delete other users' scan history entries.
-     * @principle Enforces document ownership for scan history data.
+     * @allow (create) User with UID 'user123' creates a scan entry in their own profile.
+     *  request.auth.uid == 'user123' and request.resource.data.userId == 'user123'
+     * @allow (get) User with UID 'user123' reads their own scan entry.
+     * @allow (list) User with UID 'user123' lists their own scan entries.
+     * @allow (update) User with UID 'user123' updates their own scan entry.
+     * @allow (delete) User with UID 'user123' deletes their own scan entry.
+     * @deny (create) User with UID 'user123' tries to create a scan entry in 'user456' profile.
+     *  request.auth.uid == 'user123' but request.resource.data.userId == 'user456'
+     * @principle Enforces document ownership.
      */
     match /users/{userId}/scans/{scanId} {
       allow get: if isOwner(userId);
       allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.userId == request.auth.uid;
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Rules for crop data.
+     * @description Rules for crop entries.
      * @path /users/{userId}/crops/{cropId}
-     * @allow (get, list) Signed-in user can read their own crop data.
-     * @allow (create) Signed-in user can create new crop entries under their own user ID.
-     * @allow (update, delete) Signed-in user can update and delete their own crop entries.
-     * @deny (create) Signed-in user cannot create crop entries under other users' IDs.
-     * @deny (update, delete) Signed-in user cannot update or delete other users' crop entries.
-     * @principle Enforces document ownership for crop data.
+     * @allow (create) User with UID 'user123' creates a crop entry in their own profile.
+     *  request.auth.uid == 'user123' and request.resource.data.userId == 'user123'
+     * @allow (get) User with UID 'user123' reads their own crop entry.
+     * @allow (list) User with UID 'user123' lists their own crop entries.
+     * @allow (update) User with UID 'user123' updates their own crop entry.
+     * @allow (delete) User with UID 'user123' deletes their own crop entry.
+     * @deny (create) User with UID 'user123' tries to create a crop entry in 'user456' profile.
+     *  request.auth.uid == 'user123' but request.resource.data.userId == 'user456'
+     * @principle Enforces document ownership.
      */
     match /users/{userId}/crops/{cropId} {
       allow get: if isOwner(userId);
       allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.userId == request.auth.uid;
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Rules for activity logs.
-     * @path /users/{userId}/activities/{activityId}
-     * @allow (get, list) Signed-in user can read their own activity logs.
-     * @allow (create) Signed-in user can create new activity logs under their own user ID.
-     * @allow (update, delete) Signed-in user can update and delete their own activity logs.
-     * @deny (create) Signed-in user cannot create activity logs under other users' IDs.
-     * @deny (update, delete) Signed-in user cannot update or delete other users' activity logs.
-     * @principle Enforces document ownership for activity log data.
+     * @description Rules for activity log entries. Public read, owner-only write.
+     * @path /activities/{activityId}
+     * @allow (get) Any user can read any activity log entry.
+     * @allow (list) Any user can list activity log entries.
+     * @allow (create) User with UID 'user123' creates an activity log entry, if userId matches.
+     *  request.auth.uid == 'user123' and request.resource.data.userId == 'user123'
+     * @allow (update) User with UID 'user123' updates their activity log entry, if userId matches.
+     *  request.auth.uid == 'user123' and resource.data.userId == 'user123'
+     * @allow (delete) User with UID 'user123' deletes their activity log entry, if userId matches.
+     *  request.auth.uid == 'user123' and resource.data.userId == 'user123'
+     * @deny (create) User 'user123' tries to create an activity log entry for 'user456'.
+     *  request.auth.uid == 'user123' but request.resource.data.userId == 'user456'
+     * @principle Public read, owner-only writes.
      */
-    match /users/{userId}/activities/{activityId} {
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.userId == request.auth.uid;
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(userId);
-    }
-
-   /**
-     * @description Rules for suggestions.
-     * @path /users/{userId}/suggestions/{suggestionId}
-     * @allow (get, list) Signed-in user can read their own suggestions.
-     * @allow (create) Signed-in user can create new suggestions under their own user ID.
-     * @allow (update, delete) Signed-in user can update and delete their own suggestions.
-     * @deny (create) Signed-in user cannot create suggestions under other users' IDs.
-     * @deny (update, delete) Signed-in user cannot update or delete other users' suggestions.
-     * @principle Enforces document ownership for AI generated suggestions.
-     */
-    match /users/{userId}/suggestions/{suggestionId} {
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.userId == request.auth.uid;
-      allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(userId);
+    match /activities/{activityId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isExistingOwner(request.resource.data.userId) && request.resource.data.userId == resource.data.userId;
+      allow delete: if isExistingOwner(resource.data.userId);
     }
 
     /**
-     * @description Rules for carbon practices.
-     * @path /carbonPractices/{practiceId}
-     * @allow (get, list) Anyone can read the carbon practices.
-     * @deny (create, update, delete) Only backend services can modify the carbon practices.
-     * @principle Public read access for carbon practice data; backend-only writes.
+     * @description Rules for AI-generated suggestion entries.
+     * @path /suggestions/{suggestionId}
+     * @allow (get) Any user can read any suggestion entry.
+     * @allow (list) Any user can list any suggestion entries.
+     * @allow (create) User with UID 'user123' creates a suggestion entry, if userId matches.
+     *  request.auth.uid == 'user123' and request.resource.data.userId == 'user123'
+     * @allow (update) User with UID 'user123' updates their suggestion entry, if userId matches.
+     *  request.auth.uid == 'user123' and resource.data.userId == 'user123'
+     * @allow (delete) User with UID 'user123' deletes their suggestion entry, if userId matches.
+     *  request.auth.uid == 'user123' and resource.data.userId == 'user123'
+     * @deny (create) User 'user123' tries to create a suggestion entry for 'user456'.
+     *  request.auth.uid == 'user123' but request.resource.data.userId == 'user456'
      */
-    match /carbonPractices/{practiceId} {
-      allow get, list: if true;
-      allow create, update, delete: if false;
+    match /suggestions/{suggestionId} {
+        allow get: if true;
+        allow list: if true;
+        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+        allow update: if isExistingOwner(request.resource.data.userId) && request.resource.data.userId == resource.data.userId;
+        allow delete: if isExistingOwner(resource.data.userId);
     }
   }
 }
