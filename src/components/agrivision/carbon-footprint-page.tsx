@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useRef } from 'react';
-import { useForm, Controller, useWatch, useFormContext } from 'react-hook-form';
+import { useForm, Controller, useWatch, useFormContext, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -277,20 +277,22 @@ export function CarbonFootprintPage() {
                   Record an activity to get it verified and earn carbon credits.
                 </CardDescription>
               </CardHeader>
-              <form onSubmit={handleSubmit(onSubmit)}>
-                <CardContent className="space-y-4">
-                  <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
-                </CardContent>
-                <CardFooter>
-                  <Button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="w-full"
-                  >
-                    {isSubmitting ? 'Logging Activity...' : 'Log Activity & Get Advice'}
-                  </Button>
-                </CardFooter>
-              </form>
+              <FormProvider {...form}>
+                <form onSubmit={handleSubmit(onSubmit)}>
+                  <CardContent className="space-y-4">
+                    <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
+                  </CardContent>
+                  <CardFooter>
+                    <Button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="w-full"
+                    >
+                      {isSubmitting ? 'Logging Activity...' : 'Log Activity & Get Advice'}
+                    </Button>
+                  </CardFooter>
+                </form>
+              </FormProvider>
             </Card>
           </div>
 
