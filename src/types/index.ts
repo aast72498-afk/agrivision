@@ -15,6 +15,8 @@ export type UserProfile = {
   emailNotificationsEnabled: boolean;
   pushNotificationsEnabled: boolean;
   lastUpdated?: string;
+  totalCarbonCredits?: number;
+  rank?: number;
 };
 
 export type LeaderboardEntry = {

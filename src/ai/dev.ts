@@ -7,3 +7,4 @@ import '@/ai/flows/analyze-sand-image-and-provide-advice.ts';
 import '@/ai/flows/fetch-agri-news-and-weather.ts';
 import '@/ai/flows/get-climate-disease-risk.ts';
 import '@/ai/flows/agri-chatbot.ts';
+import '@/ai/flows/calculate-carbon-credits.ts';
