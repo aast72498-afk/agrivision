@@ -85,6 +85,31 @@
         "pushNotificationsEnabled"
       ]
     },
+    "LeaderboardEntry": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LeaderboardEntry",
+      "type": "object",
+      "description": "Represents a public entry on the leaderboard.",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "The user's full name for display."
+        },
+        "totalCarbonCredits": {
+          "type": "number",
+          "description": "The user's total carbon credits."
+        },
+        "rank": {
+          "type": "number",
+          "description": "The user's current rank."
+        }
+      },
+      "required": ["userId", "fullName", "totalCarbonCredits", "rank"]
+    },
     "ExpertProfile": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "ExpertProfile",
@@ -391,6 +416,22 @@
         }
       },
       {
+        "path": "/leaderboard/{userId}",
+        "definition": {
+          "entityName": "LeaderboardEntry",
+          "schema": {
+            "$ref": "#/backend/entities/LeaderboardEntry"
+          },
+          "description": "Stores denormalized, public-safe data for the leaderboard.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique ID of the user."
+            }
+          ]
+        }
+      },
+      {
         "path": "/experts/{expertId}",
         "definition": {
           "entityName": "ExpertProfile",
@@ -503,6 +544,8 @@
         }
       }
     ],
-    "reasoning": "The Firestore data structure is designed for a scalable, event-driven architecture. User-specific data is nested for security. The top-level `users` collection now serves as the source for the leaderboard, with `totalCarbonCredits` and `rank` fields for efficient querying. The `activities` collection triggers backend Cloud Functions for processing. A new `suggestions` collection stores AI feedback, allowing the frontend to listen for real-time updates."
+    "reasoning": "The Firestore data structure is designed for a scalable, event-driven architecture. User-specific data is nested for security. A new public `leaderboard` collection is introduced to securely display ranked users without exposing private data. The `activities` collection triggers backend Cloud Functions for processing. A new `suggestions` collection stores AI feedback, allowing the frontend to listen for real-time updates."
   }
 }
+
+    

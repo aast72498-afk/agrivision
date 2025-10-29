@@ -19,6 +19,13 @@ export type UserProfile = {
   lastUpdated?: string;
 };
 
+export type LeaderboardEntry = {
+    userId: string;
+    fullName: string;
+    totalCarbonCredits: number;
+    rank: number;
+};
+
 export type ExpertProfile = {
   id: string;
   userId: string;
@@ -116,12 +123,6 @@ export type CarbonPractice = {
     unit: string;
 };
 
-export type LeaderboardEntry = {
-  userId: string;
-  fullName: string;
-  carbonCredits: number;
-};
-
 export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts' | 'carbon';
 
 export interface AuthContextType {
@@ -171,3 +172,5 @@ export type ClimateDiseaseRiskOutput = {
     heatmapZones: HeatmapZone[];
     highRiskDiseases: DiseaseRisk[];
 };
+
+    

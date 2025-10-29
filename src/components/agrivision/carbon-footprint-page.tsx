@@ -47,12 +47,12 @@ export function CarbonFootprintPage() {
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
   const activitiesQuery = useMemoFirebase(() => user ? query(collection(firestore, 'users', user.uid, 'activities'), orderBy('date', 'desc'), limit(5)) : null, [user, firestore]);
   const suggestionsQuery = useMemoFirebase(() => user ? query(collection(firestore, 'users', user.uid, 'suggestions'), orderBy('createdAt', 'desc'), limit(3)) : null, [user, firestore]);
-  const leaderboardQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users'), orderBy('rank', 'asc'), limit(3)) : null, [firestore]);
+  const leaderboardQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'leaderboard'), orderBy('rank', 'asc'), limit(3)) : null, [firestore]);
   
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   const { data: recentActivities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
   const { data: suggestions, isLoading: areSuggestionsLoading } = useCollection<Suggestion>(suggestionsQuery);
-  const { data: leaderboard, isLoading: isLeaderboardLoading } = useCollection<UserProfile>(leaderboardQuery);
+  const { data: leaderboard, isLoading: isLeaderboardLoading } = useCollection<LeaderboardEntry>(leaderboardQuery);
 
   const practices: CarbonPractice[] = defaultPractices;
   const arePracticesLoading = false;
@@ -380,3 +380,4 @@ const ImageUploadField = ({ name, control, label, disabled }: { name: keyof Acti
         />
     );
 };
+    

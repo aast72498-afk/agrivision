@@ -97,15 +97,18 @@ export const processnewactivity = onDocumentCreated(
 
 
 /**
- * Scheduled Cloud Function to update user ranks for the leaderboard.
+ * Scheduled Cloud Function to update user ranks and populate the public leaderboard.
  */
 export const updateleaderboardranks = onSchedule("every 1 hours", async () => {
-    logger.info("Starting scheduled job to update leaderboard ranks...");
+    logger.info("Starting scheduled job to update leaderboard...");
 
     const usersRef = db.collection('users');
-    const snapshot = await usersRef.orderBy('totalCarbonCredits', 'desc').get();
+    const leaderboardRef = db.collection('leaderboard');
+    
+    // Get all users ordered by their carbon credits
+    const usersSnapshot = await usersRef.orderBy('totalCarbonCredits', 'desc').get();
 
-    if (snapshot.empty) {
+    if (usersSnapshot.empty) {
         logger.info("No users found to rank.");
         return;
     }
@@ -113,16 +116,38 @@ export const updateleaderboardranks = onSchedule("every 1 hours", async () => {
     const batch = db.batch();
     let rank = 1;
 
-    snapshot.forEach(doc => {
-        const userRef = usersRef.doc(doc.id);
+    // First, clear the existing leaderboard to remove old entries
+    const oldLeaderboardSnapshot = await leaderboardRef.get();
+    oldLeaderboardSnapshot.forEach(doc => {
+        batch.delete(doc.ref);
+    });
+
+    // Now, populate the leaderboard and update user ranks
+    usersSnapshot.forEach(userDoc => {
+        const userData = userDoc.data();
+        
+        // Update the rank on the private user document
+        const userRef = usersRef.doc(userDoc.id);
         batch.update(userRef, { rank: rank });
+
+        // Create a new entry in the public leaderboard collection
+        const leaderboardDocRef = leaderboardRef.doc(userDoc.id);
+        batch.set(leaderboardDocRef, {
+            userId: userDoc.id,
+            fullName: userData.fullName || 'Anonymous Farmer',
+            totalCarbonCredits: userData.totalCarbonCredits || 0,
+            rank: rank,
+        });
+
         rank++;
     });
 
     try {
         await batch.commit();
-        logger.info(`Successfully updated ranks for ${snapshot.size} users.`);
+        logger.info(`Successfully updated ranks and leaderboard for ${usersSnapshot.size} users.`);
     } catch (error) {
-        logger.error("Error updating user ranks in batch", error);
+        logger.error("Error committing leaderboard batch update", error);
     }
 });
+
+    
