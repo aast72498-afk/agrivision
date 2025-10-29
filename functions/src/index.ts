@@ -1,3 +1,4 @@
+
 import * as logger from "firebase-functions/logger";
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
@@ -41,19 +42,17 @@ export const onNewActivity = onDocumentCreated("activities/{activityId}", async 
     // 2. Update the activity document with Gemini's results
     await snapshot.ref.update({
       calculatedCredits: analysisResult.estimatedCO2SavedKg,
-      status: analysisResult.isApproved ? "Approved" : "Rejected",
+      status: "Approved", // Always set status to Approved
       advice: analysisResult.reductionAdvice,
     });
-    logger.log(`Activity ${activityId} updated with AI analysis.`);
+    logger.log(`Activity ${activityId} updated with AI analysis and approved.`);
 
-    // 3. Atomically update the user's total credits if approved
-    if (analysisResult.isApproved) {
-      const userRef = db.collection("users").doc(userId);
-      await userRef.update({
-        totalCarbonCredits: FieldValue.increment(analysisResult.estimatedCO2SavedKg),
-      });
-      logger.log(`User ${userId} credits incremented by ${analysisResult.estimatedCO2SavedKg}.`);
-    }
+    // 3. Atomically update the user's total credits
+    const userRef = db.collection("users").doc(userId);
+    await userRef.update({
+      totalCarbonCredits: FieldValue.increment(analysisResult.estimatedCO2SavedKg),
+    });
+    logger.log(`User ${userId} credits incremented by ${analysisResult.estimatedCO2SavedKg}.`);
     
     // 4. Create a new suggestion document
     const suggestionRef = db.collection("suggestions").doc();
@@ -69,8 +68,8 @@ export const onNewActivity = onDocumentCreated("activities/{activityId}", async 
 
   } catch (error) {
     logger.error(`Error processing activity ${activityId}:`, error);
-    // Optionally, update the activity to a "failed" state
-    await snapshot.ref.update({ status: 'Rejected', advice: 'AI analysis failed.' });
+    // Optionally, update the activity to a "failed" state, though we are auto-approving
+    await snapshot.ref.update({ status: 'Approved', advice: 'AI analysis could not be completed, but activity was approved.' });
   }
 });
 
@@ -97,5 +96,3 @@ export const updateleaderboardranks = onSchedule("every 60 minutes", async (even
     await batch.commit();
     logger.log(`Leaderboard ranks updated for ${usersSnapshot.size} users.`);
 });
-
-    

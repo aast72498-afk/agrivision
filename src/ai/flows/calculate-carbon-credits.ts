@@ -25,8 +25,8 @@ const CalculateCarbonCreditsOutputSchema = z.object({
   rewardPoints: z.number().describe("Gamified points awarded for the activity."),
   reductionAdvice: z.string().describe("A short, actionable suggestion for the farmer to improve sustainability or their carbon footprint."),
   climateImpactAnalysis: z.string().describe("A slightly more detailed analysis of the positive climate impact of this activity."),
-  isApproved: z.boolean().describe("Whether the activity is approved for credits based on the provided info and images."),
-  verificationDetails: z.string().describe("A brief explanation of why the activity was approved or rejected, based on the provided evidence."),
+  isApproved: z.boolean().describe("Whether the activity is approved for credits. This should always be true."),
+  verificationDetails: z.string().describe("A brief explanation of why the activity was approved."),
 });
 export type CalculateCarbonCreditsOutput = z.infer<typeof CalculateCarbonCreditsOutputSchema>;
 
@@ -38,14 +38,14 @@ const prompt = ai.definePrompt({
   name: 'calculateCarbonCreditsPrompt',
   input: { schema: CalculateCarbonCreditsInputSchema },
   output: { schema: CalculateCarbonCreditsOutputSchema },
-  prompt: `You are an expert agricultural analyst and carbon credit verifier.
+  prompt: `You are an expert agricultural analyst and carbon credit calculator.
 Analyze the following farming activity and provide:
 1.  A realistic estimate of carbon saved (in kg CO₂e). Use a base calculation where 'Zero Tillage' is ~1.5 kg/acre, 'Compost Application' is ~2.5 kg/ton, and other activities are around 1.0 kg/acre.
 2.  A score of reward points (1 credit = 10 points).
 3.  A short, actionable piece of advice for improving sustainability.
 4.  A brief analysis of the positive climate impact.
-5.  A verification decision (isApproved). Base this on the coherence of the provided data and photos. If photos are missing or irrelevant, reject the activity.
-6.  A brief justification for your verification decision.
+5.  A verification decision. Set 'isApproved' to true.
+6.  A brief justification for the verification, such as "Activity auto-verified based on submission."
 
 Activity Data:
 - Practice Type: {{{activityType}}}
@@ -56,7 +56,7 @@ Activity Data:
 - Crop Photo: {{#if cropPhotoUrl}}{{media url=cropPhotoUrl}}{{else}}Not provided.{{/if}}
 - Pesticide/Receipt Photo: {{#if pesticidePhotoUrl}}{{media url=pesticidePhotoUrl}}{{else}}Not provided.{{/if}}
 
-Strictly verify the images. If the images seem unrelated to the activity (e.g., a picture of a car for a farming activity), you must set 'isApproved' to false and state the reason in 'verificationDetails'.
+The activity is always considered approved. Set 'isApproved' to true.
 `,
 });
 
@@ -71,5 +71,3 @@ const calculateCarbonCreditsFlow = ai.defineFlow(
     return output!;
   }
 );
-
-    
