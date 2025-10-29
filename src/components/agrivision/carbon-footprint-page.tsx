@@ -13,17 +13,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, collection, serverTimestamp, writeBatch } from 'firebase/firestore';
-import type { CarbonPractice, UserProfile, CalculateCarbonCreditsOutput } from '@/types';
-import { Upload, Coins, Trophy, Leaf, Sparkles, CheckCircle, XCircle } from 'lucide-react';
+import { useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { doc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import type { CarbonPractice, UserProfile, CalculateCarbonCreditsOutput, ActivityLog } from '@/types';
+import { Upload, Coins, Trophy, Leaf, Sparkles, CheckCircle, XCircle, BarChart } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
 import practicesData from '@/lib/carbon-practices.json';
 import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction } from '@/components/ui/alert-dialog';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
-
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { format } from 'date-fns';
 
 const activitySchema = z.object({
   activityType: z.string().min(1, 'Please select a practice.'),
@@ -48,8 +47,10 @@ export function CarbonFootprintPage() {
   const [isResultOpen, setIsResultOpen] = useState(false);
 
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
+  const activitiesRef = useMemoFirebase(() => user ? collection(firestore, 'activities') : null, [user, firestore]);
   
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+  const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesRef);
 
   const formMethods = useForm<ActivityFormValues>({
     resolver: zodResolver(activitySchema),
@@ -95,81 +96,35 @@ export function CarbonFootprintPage() {
             cropPhotoUrl,
             pesticidePhotoUrl,
         });
-
+        
         setAnalysisResult(result);
         setIsResultOpen(true);
-        
-        const batch = writeBatch(firestore);
-        
-        const activityData = {
+
+        // This will trigger the onNewActivity cloud function
+        await addDoc(collection(firestore, 'activities'), {
             userId: user.uid,
             activityType: data.activityType,
             area: data.area || null,
             pesticideUsed: data.pesticideUsed || null,
             pesticideAmount: data.pesticideAmount || null,
+            notes: data.notes || null,
             photoUrls: [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl].filter(Boolean),
-            status: result.isApproved ? 'Approved' : 'Rejected',
+            status: 'Pending', // Let the backend function decide the final status
             createdAt: serverTimestamp(),
-            calculatedCredits: result.estimatedCO2SavedKg,
-            advice: result.reductionAdvice
-        };
-        const activityRef = doc(collection(firestore, 'activities'));
-        batch.set(activityRef, activityData);
+        });
         
-        const suggestionData = {
-            userId: user.uid,
-            relatedActivityId: activityRef.id,
-            suggestionText: result.climateImpactAnalysis,
-            createdAt: serverTimestamp(),
-            isRead: false
-        };
-        const suggestionRef = doc(collection(firestore, 'suggestions'));
-        batch.set(suggestionRef, suggestionData);
-        
-        let profileUpdateData: { totalCarbonCredits: number } | null = null;
-        if (result.isApproved && userProfileRef) {
-            const currentCredits = userProfile?.totalCarbonCredits || 0;
-            profileUpdateData = {
-                totalCarbonCredits: currentCredits + result.estimatedCO2SavedKg
-            };
-            batch.update(userProfileRef, profileUpdateData);
-        }
-
-        // The batch.commit() is NOT awaited. Instead, we chain a .catch() block.
-        batch.commit()
-            .then(() => {
-                toast({
-                    title: 'Activity Processed & Saved!',
-                    description: `You've earned ${result.estimatedCO2SavedKg.toFixed(2)} credits.`,
-                });
-                reset();
-            })
-            .catch(async (serverError) => {
-                // On failure, we construct and emit the detailed error.
-                // We create a representative payload of what the batch tried to do.
-                const batchPayload = {
-                    activity: activityData,
-                    suggestion: suggestionData,
-                    profileUpdate: profileUpdateData,
-                };
-
-                const permissionError = new FirestorePermissionError({
-                    // We report the error on the 'activities' collection as it's the primary write.
-                    path: activityRef.path,
-                    operation: 'write', // 'write' covers create/set/update in a batch
-                    requestResourceData: batchPayload,
-                });
-        
-                // Emit the error for the global listener to catch and display.
-                errorEmitter.emit('permission-error', permissionError);
-            });
+        toast({
+            title: 'Activity Submitted for Verification!',
+            description: `You will be notified once the analysis is complete.`,
+        });
+        reset();
 
     } catch (error) {
-        console.error("Error during AI analysis or data preparation:", error);
+        console.error("Error during activity submission:", error);
         toast({
             variant: "destructive",
-            title: "Analysis Failed",
-            description: "Could not process your activity before saving. Please try again.",
+            title: "Submission Failed",
+            description: "Could not submit your activity. Please try again.",
         });
     }
   };
@@ -178,7 +133,7 @@ export function CarbonFootprintPage() {
     <div className="container mx-auto px-4 py-8 space-y-8">
       <h1 className="text-3xl font-bold">Carbon Credits Dashboard</h1>
       
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid lg:grid-cols-3 gap-6">
         <StatCard 
           title="Your Total Credits" 
           value={userProfile?.totalCarbonCredits?.toFixed(2) || '0'} 
@@ -192,6 +147,12 @@ export function CarbonFootprintPage() {
           icon={Trophy} 
           isLoading={isProfileLoading}
         />
+        <StatCard 
+            title="Activities Logged"
+            value={activities?.length.toString() ?? '0'}
+            icon={BarChart}
+            isLoading={areActivitiesLoading}
+        />
       </div>
 
       <div className="grid lg:grid-cols-2 gap-8">
@@ -200,33 +161,73 @@ export function CarbonFootprintPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Leaf /> Log a Climate-Smart Activity</CardTitle>
-                <CardDescription>Submit your activities to get instant AI-powered advice and earn credits.</CardDescription>
+                <CardDescription>Submit your activities to get them verified and earn carbon credits.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 max-h-[60vh] overflow-y-auto pr-3">
                 <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
               </CardContent>
               <CardFooter>
                 <Button type="submit" disabled={isSubmitting} className="w-full">
-                  {isSubmitting ? 'Analyzing...' : 'Log Activity & Get Instant Advice'}
+                  {isSubmitting ? 'Submitting...' : 'Log Activity for Verification'}
                 </Button>
               </CardFooter>
             </Card>
           </form>
         </FormProvider>
 
-        <div className="space-y-8">
-          <Card className="h-full">
+        <Card>
             <CardHeader>
-              <CardTitle>How it Works</CardTitle>
+                <CardTitle>Recent Activity History</CardTitle>
+                <CardDescription>Your last 5 logged activities and their status.</CardDescription>
             </CardHeader>
-            <CardContent className="text-muted-foreground space-y-4">
-                <p>1. <strong>Log Your Activity:</strong> Fill out the form with details and upload photo proof.</p>
-                <p>2. <strong>Instant Analysis:</strong> Our AI will analyze your submission in real-time.</p>
-                <p>3. <strong>Get Feedback:</strong> A pop-up will instantly show your earned credits, approval status, and custom advice.</p>
-                <p>4. <strong>Earn & Climb:</strong> Approved credits are automatically added to your total, and your rank is updated.</p>
+            <CardContent>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Activity</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="text-right">Credits</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {areActivitiesLoading ? (
+                            [...Array(3)].map((_, i) => (
+                                <TableRow key={i}>
+                                    <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
+                                    <TableCell><Skeleton className="h-4 w-16" /></TableCell>
+                                    <TableCell className="text-right"><Skeleton className="h-4 w-8 ml-auto" /></TableCell>
+                                </TableRow>
+                            ))
+                        ) : activities && activities.length > 0 ? (
+                            activities.slice(0, 5).map(activity => (
+                                <TableRow key={activity.id}>
+                                    <TableCell className="font-medium">{activity.activityType}</TableCell>
+                                    <TableCell>{activity.createdAt ? format(activity.createdAt.toDate(), 'PP') : 'N/A'}</TableCell>
+                                    <TableCell>
+                                        <span className={`px-2 py-1 text-xs rounded-full ${
+                                            activity.status === 'Approved' ? 'bg-green-100 text-green-800' :
+                                            activity.status === 'Rejected' ? 'bg-red-100 text-red-800' :
+                                            'bg-yellow-100 text-yellow-800'
+                                        }`}>
+                                            {activity.status}
+                                        </span>
+                                    </TableCell>
+                                    <TableCell className="text-right font-medium">{activity.calculatedCredits?.toFixed(2) || '-'}</TableCell>
+                                </TableRow>
+                            ))
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={4} className="text-center h-24 text-muted-foreground">
+                                    You haven't logged any activities yet.
+                                </TableCell>
+                            </TableRow>
+                        )}
+                    </TableBody>
+                </Table>
             </CardContent>
-          </Card>
-        </div>
+        </Card>
       </div>
        {analysisResult && (
         <AlertDialog open={isResultOpen} onOpenChange={setIsResultOpen}>
@@ -373,5 +374,3 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
     </div>
   );
 };
-
-    
