@@ -97,3 +97,5 @@ export const updateleaderboardranks = onSchedule("every 60 minutes", async (even
     await batch.commit();
     logger.log(`Leaderboard ranks updated for ${usersSnapshot.size} users.`);
 });
+
+    

@@ -168,3 +168,5 @@ export type ClimateDiseaseRiskOutput = {
     heatmapZones: HeatmapZone[];
     highRiskDiseases: DiseaseRisk[];
 };
+
+    

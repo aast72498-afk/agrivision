@@ -14,13 +14,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import type { ActivityLog, CarbonPractice, UserProfile } from '@/types';
-import { Upload, Coins, Trophy, Activity, Leaf } from 'lucide-react';
+import { Upload, Coins, Trophy, Leaf } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
 import practicesData from '@/lib/carbon-practices.json';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { serverTimestamp } from 'firebase/firestore';
+import { collection, serverTimestamp } from 'firebase/firestore';
 
 const activitySchema = z.object({
   activityType: z.string().min(1, 'Please select a practice.'),
@@ -61,7 +61,7 @@ export function CarbonFootprintPage() {
   };
 
   const onSubmit = async (data: ActivityFormValues) => {
-    if (!user) {
+    if (!user || !firestore) {
         toast({ variant: 'destructive', title: 'Not Authenticated', description: 'You must be logged in to log an activity.' });
         return;
     }
@@ -106,7 +106,7 @@ export function CarbonFootprintPage() {
     <div className="container mx-auto px-4 py-8 space-y-8">
       <h1 className="text-3xl font-bold">Carbon Credits Dashboard</h1>
       
-      <div className="grid lg:grid-cols-3 gap-6">
+      <div className="grid lg:grid-cols-2 gap-6">
         <StatCard 
           title="Your Total Credits" 
           value={userProfile?.totalCarbonCredits?.toFixed(2) || '0'} 
@@ -118,12 +118,6 @@ export function CarbonFootprintPage() {
           value={`#${userProfile?.rank || 'N/A'}`} 
           description="in your district" 
           icon={Trophy} 
-          isLoading={isProfileLoading}
-        />
-        <StatCard 
-          title="Activities Logged" 
-          value={'0'} 
-          icon={Activity} 
           isLoading={isProfileLoading}
         />
       </div>
