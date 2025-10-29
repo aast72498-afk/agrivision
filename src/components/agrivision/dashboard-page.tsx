@@ -34,7 +34,7 @@ export function DashboardPage() {
 
   const userProfileRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
-    return doc(firestore, 'users', user.uid, 'profiles', 'main');
+    return doc(firestore, 'users', user.uid);
   }, [user, firestore]);
 
   const cropsRef = useMemoFirebase(() => {
