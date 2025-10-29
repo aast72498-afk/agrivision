@@ -14,8 +14,6 @@ export type UserProfile = {
   smsNotificationsEnabled: boolean;
   emailNotificationsEnabled: boolean;
   pushNotificationsEnabled: boolean;
-  totalCarbonCredits?: number;
-  rank?: number;
   lastUpdated?: string;
 };
 
@@ -119,7 +117,7 @@ export type CarbonPractice = {
     unit: string;
 };
 
-export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts' | 'carbon';
+export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts';
 
 export interface AuthContextType {
   user: User | null;
@@ -168,5 +166,3 @@ export type ClimateDiseaseRiskOutput = {
     heatmapZones: HeatmapZone[];
     highRiskDiseases: DiseaseRisk[];
 };
-
-    

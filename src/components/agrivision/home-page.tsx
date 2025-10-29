@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Users, BarChart2, ShieldCheck, Leaf, Cpu, Droplets, Sun, Scan, FlaskConical, Briefcase, Footprints, Newspaper, Thermometer } from 'lucide-react';
+import { Users, BarChart2, ShieldCheck, Leaf, Cpu, Droplets, Sun, Scan, FlaskConical, Briefcase, Newspaper, Thermometer } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import type { ViewType } from '@/types';
 
@@ -36,7 +36,6 @@ const features = [
     { icon: Thermometer, title: "home.features.weather.title", description: "home.features.weather.description", view: "weather" as ViewType },
     { icon: Scan, title: "home.features.cropScan.title", description: "home.features.cropScan.description", view: "scan" as ViewType },
     { icon: FlaskConical, title: "home.features.sandScan.title", description: "home.features.sandScan.description", view: "scan" as ViewType },
-    { icon: Footprints, title: "Carbon Footprint", description: "Track and manage your farm's carbon credits.", view: "carbon" as ViewType },
     { icon: Briefcase, title: "home.features.expert.title", description: "home.features.expert.description", view: "experts" as ViewType },
     { icon: Newspaper, title: "home.features.alerts.title", description: "home.features.alerts.description", view: "weather" as ViewType },
 ];
