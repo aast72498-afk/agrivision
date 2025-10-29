@@ -12,15 +12,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy, limit, doc } from 'firebase/firestore';
-import type { ActivityLog, CarbonPractice, Suggestion, UserProfile } from '@/types';
+import type { ActivityLog, CarbonPractice, UserProfile } from '@/types';
 import { Upload, Coins, BarChart3, Bot, Leaf, Trophy, Sparkles, Activity, FileText, Image as ImageIcon } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { Skeleton } from '../ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert';
 import practicesData from '@/lib/carbon-practices.json';
-import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { serverTimestamp } from 'firebase/firestore';
 
 const activitySchema = z.object({
   activityType: z.string().min(1, 'Please select a practice.'),
@@ -41,33 +42,15 @@ export function CarbonFootprintPage() {
   const firestore = useFirestore();
   const practices: CarbonPractice[] = practicesData.practices;
 
-  // Firestore references
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
-  const leaderboardRef = useMemoFirebase(() => query(collection(firestore, 'users'), orderBy('totalCarbonCredits', 'desc'), limit(5)), [firestore]);
   
-  // Queries the global activities collection for activities by the current user
   const activitiesQuery = useMemoFirebase(
-    () => user ? query(collection(firestore, 'activities'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'), limit(5)) : null,
+    () => user ? query(collection(firestore, 'activities'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'), limit(10)) : null,
     [user, firestore]
   );
   
-  // Queries the global suggestions collection
-  const suggestionsQuery = useMemoFirebase(
-    () => user ? query(collection(firestore, 'suggestions'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'), limit(3)) : null,
-    [user, firestore]
-  );
-
-  // Hook for user profile data
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
-
-  // Hook for top 5 leaderboard users
-  const { data: leaderboard, isLoading: isLeaderboardLoading } = useCollection<UserProfile>(leaderboardRef);
-
-  // Hook for user's recent activities
   const { data: recentActivities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
-  
-  // Hook for user's recent suggestions
-  const { data: suggestions, isLoading: areSuggestionsLoading } = useCollection<Suggestion>(suggestionsQuery);
 
 
   const formMethods = useForm<ActivityFormValues>({
@@ -96,21 +79,6 @@ export function CarbonFootprintPage() {
         const cropPhotoUrl = data.cropPhoto?.[0] ? await getFileAsDataUri(data.cropPhoto[0]) : '';
         const pesticidePhotoUrl = data.pesticidePhoto?.[0] ? await getFileAsDataUri(data.pesticidePhoto[0]) : '';
 
-        // This flow now runs on the client for immediate feedback
-        const result = await calculateCarbonCredits({
-            userId: user.uid,
-            activityType: data.activityType,
-            area: data.area,
-            pesticideUsed: data.pesticideUsed,
-            pesticideAmount: data.pesticideAmount,
-            notes: data.notes,
-            activityPhotoUrl,
-            cropPhotoUrl,
-            pesticidePhotoUrl,
-        });
-
-        // The Cloud Function will handle the storage now.
-        // We just need to create the initial "pending" activity.
         const activityRef = collection(firestore, 'activities');
         await addDocumentNonBlocking(activityRef, {
             userId: user.uid,
@@ -120,9 +88,10 @@ export function CarbonFootprintPage() {
             pesticideAmount: data.pesticideAmount || null,
             notes: data.notes || null,
             photoUrls: [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl].filter(Boolean),
-            status: 'Pending', // The backend function will update this
-            createdAt: new Date().toISOString(), // The backend function will convert this to a server timestamp
-            calculatedCredits: 0, // Will be updated by the backend
+            status: 'Pending',
+            createdAt: serverTimestamp(),
+            calculatedCredits: 0,
+            advice: 'Your activity is being processed. Advice will appear shortly.'
         });
 
         toast({
@@ -141,7 +110,7 @@ export function CarbonFootprintPage() {
     }
   };
   
-  const isLoading = isProfileLoading || areActivitiesLoading || isLeaderboardLoading || areSuggestionsLoading;
+  const isLoading = isProfileLoading || areActivitiesLoading;
 
   return (
     <div className="container mx-auto px-4 py-8 space-y-8">
@@ -194,92 +163,43 @@ export function CarbonFootprintPage() {
         <div className="lg:col-span-3 space-y-8">
           <Card>
             <CardHeader>
-                <CardTitle className="flex items-center gap-2"><BarChart3 /> District Leaderboard</CardTitle>
+              <CardTitle>Recent Activity History</CardTitle>
             </CardHeader>
             <CardContent>
-              {isLeaderboardLoading ? (
-                <div className="space-y-2"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /></div>
-              ) : (
-                <ul className="space-y-3">
-                  {leaderboard?.map((entry, index) => (
-                    <li key={entry.id} className="flex items-center justify-between p-2 rounded-md bg-muted/50">
-                        <div className="flex items-center gap-3">
-                            <span className="font-bold text-lg w-6">#{entry.rank || index + 1}</span>
-                            <span className="font-medium">{entry.fullName}</span>
-                        </div>
-                        <div className="flex items-center gap-2 font-bold text-primary">
-                            <Coins className="w-5 h-5"/>
-                            {entry.totalCarbonCredits?.toFixed(2)}
-                        </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2"><Bot /> AI Suggestions</CardTitle>
-            </CardHeader>
-            <CardContent>
-                {areSuggestionsLoading ? (
-                     <div className="space-y-3"> <Skeleton className="h-12 w-full" /> <Skeleton className="h-12 w-full" /></div>
-                ) : suggestions && suggestions.length > 0 ? (
-                    <div className="space-y-3">
-                        {suggestions.map(suggestion => (
-                            <Alert key={suggestion.id}>
-                                <Sparkles className="h-4 w-4" />
-                                <AlertTitle>AI Advice</AlertTitle>
-                                <AlertDescription>{suggestion.suggestionText}</AlertDescription>
-                            </Alert>
-                        ))}
+              {areActivitiesLoading ? (
+                <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
+              ) : recentActivities && recentActivities.length > 0 ? (
+                <div className="space-y-3">
+                  {recentActivities.map(activity => (
+                    <div key={activity.id} className="grid grid-cols-4 items-center gap-4 border p-3 rounded-lg">
+                      <div>
+                        <p className="font-semibold">{activity.activityType}</p>
+                        <p className="text-xs text-muted-foreground">{activity.createdAt ? formatDistanceToNow(activity.createdAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
+                      </div>
+                       <div className='text-center'>
+                         <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
+                            activity.status === 'Approved' ? 'bg-green-100 text-green-800' :
+                            activity.status === 'Rejected' ? 'bg-red-100 text-red-800' :
+                            'bg-yellow-100 text-yellow-800'
+                         }`}>
+                           {activity.status}
+                         </span>
+                       </div>
+                      <div className="text-center font-bold text-primary">{activity.calculatedCredits.toFixed(2)} Credits</div>
+                      <div className="text-sm text-muted-foreground truncate" title={activity.advice}>
+                        <p className="font-semibold">AI Advice:</p>
+                        {activity.advice || 'Processing...'}
+                      </div>
                     </div>
-                ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">Your AI-generated suggestions will appear here after you log an activity.</p>
-                )}
+                  ))}
+                </div>
+              ) : (
+                 <p className="text-sm text-muted-foreground text-center py-8">Your logged activities will appear here.</p>
+              )}
             </CardContent>
           </Card>
         </div>
       </div>
-      
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Activity History</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {areActivitiesLoading ? (
-            <div className="space-y-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
-          ) : recentActivities && recentActivities.length > 0 ? (
-            <div className="space-y-3">
-              {recentActivities.map(activity => (
-                <div key={activity.id} className="grid grid-cols-4 items-center gap-4 border p-3 rounded-lg">
-                  <div>
-                    <p className="font-semibold">{activity.activityType}</p>
-                    <p className="text-xs text-muted-foreground">{formatDistanceToNow(activity.createdAt.toDate(), { addSuffix: true })}</p>
-                  </div>
-                   <div className='text-center'>
-                     <span className={`px-2 py-1 text-xs font-semibold rounded-full ${
-                        activity.status === 'Approved' ? 'bg-green-100 text-green-800' :
-                        activity.status === 'Rejected' ? 'bg-red-100 text-red-800' :
-                        'bg-yellow-100 text-yellow-800'
-                     }`}>
-                       {activity.status}
-                     </span>
-                   </div>
-                  <div className="text-center font-bold text-primary">{activity.calculatedCredits.toFixed(2)} Credits</div>
-                  <div className="text-sm text-muted-foreground truncate" title={activity.advice}>
-                    <p className="font-semibold">AI Advice:</p>
-                    {activity.advice || 'Processing...'}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-             <p className="text-sm text-muted-foreground text-center py-8">Your logged activities will appear here.</p>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }
