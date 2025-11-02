@@ -8,11 +8,12 @@ import type { ViewType } from '@/types';
 import { useAuth } from '@/hooks/use-auth';
 import { getAuth, signOut } from 'firebase/auth';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu';
-import { User as UserIcon, LogOut, Languages, Wheat, Sun, Moon, Briefcase } from 'lucide-react';
+import { User as UserIcon, LogOut, Languages, Wheat, Sun, Moon, Briefcase, Shield } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { ThemeToggle } from './theme-toggle';
 import { useTheme } from 'next-themes';
 
+const ADMIN_UID = "ADMIN_UID_HERE"; // IMPORTANT: Replace this with your actual Admin User ID
 
 interface HeaderProps {
   activeView: ViewType;
@@ -69,6 +70,17 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
               {item.name}
             </button>
           ))}
+           {user && user.uid === ADMIN_UID && (
+              <button
+                onClick={() => setActiveView('admin')}
+                className={cn(
+                  'transition-colors hover:text-primary',
+                  activeView === 'admin' ? 'text-primary font-semibold' : 'text-muted-foreground'
+                )}
+              >
+                {t('nav.admin')}
+              </button>
+            )}
         </nav>
         <div className="flex items-center gap-2">
             {user ? (
@@ -103,6 +115,12 @@ export function Header({ activeView, setActiveView, onSignInClick }: HeaderProps
                     <Briefcase className="mr-2 h-4 w-4" />
                     <span>{t('profile.registerAsExpert')}</span>
                   </DropdownMenuItem>
+                  {user.uid === ADMIN_UID && (
+                    <DropdownMenuItem onClick={() => setActiveView('admin')}>
+                        <Shield className="mr-2 h-4 w-4" />
+                        <span>{t('nav.admin')}</span>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                    <DropdownMenuSub>
                     <DropdownMenuSubTrigger>

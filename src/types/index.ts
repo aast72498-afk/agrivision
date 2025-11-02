@@ -89,13 +89,14 @@ export type ActivityLog = {
     notes?: string;
     createdAt: Timestamp;
     status: 'Pending' | 'Approved' | 'Rejected';
-    calculatedCredits: number;
+    calculatedCredits?: number;
     photoUrls: string[];
     advice?: string;
-    name?: string; // For leaderboard
-    email?: string; // For leaderboard
-    carbonScore?: number; // For leaderboard
-    verified?: boolean; // For leaderboard
+    // Fields from the old structure, kept for compatibility if needed.
+    name?: string; 
+    email?: string; 
+    carbonScore?: number;
+    verified?: boolean; 
 };
 
 export type Suggestion = {
@@ -123,7 +124,7 @@ export type CarbonPractice = {
     unit: string;
 };
 
-export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts' | 'carbon' | 'leaderboard';
+export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts' | 'carbon' | 'leaderboard' | 'admin';
 
 export interface AuthContextType {
   user: User | null;
