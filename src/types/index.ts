@@ -92,11 +92,6 @@ export type ActivityLog = {
     calculatedCredits?: number;
     photoUrls: string[];
     advice?: string;
-    // Fields from the old structure, kept for compatibility if needed.
-    name?: string; 
-    email?: string; 
-    carbonScore?: number;
-    verified?: boolean; 
 };
 
 export type Suggestion = {
