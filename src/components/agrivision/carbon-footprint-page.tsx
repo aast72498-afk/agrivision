@@ -278,7 +278,7 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
                               </TableRow>
                           ))
                       ) : activities && activities.length > 0 ? (
-                          activities.sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)).slice(0, 5).map(activity => (
+                          activities.sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)).map(activity => (
                               <TableRow key={activity.id}>
                                   <TableCell className="font-medium">{activity.activityType}</TableCell>
                                   <TableCell>{activity.createdAt ? format(activity.createdAt.toDate(), 'PP') : 'N/A'}</TableCell>
