@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, collection, addDoc, serverTimestamp, query, where } from 'firebase/firestore';
+import { doc, collection, addDoc, serverTimestamp, query, where, orderBy } from 'firebase/firestore';
 import type { CarbonPractice, UserProfile, CalculateCarbonCreditsOutput, ActivityLog, ViewType } from '@/types';
 import { Upload, Coins, Trophy, Leaf, Sparkles, CheckCircle, XCircle, BarChart, Award, TestTube } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
@@ -460,3 +460,5 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
     </div>
   );
 };
+
+    
