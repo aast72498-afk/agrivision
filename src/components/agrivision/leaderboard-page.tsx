@@ -28,7 +28,6 @@ export function LeaderboardPage({ setActiveView }: LeaderboardPageProps) {
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    // Query the 'users' collection and order by total credits descending
     return query(collection(firestore, 'users'), orderBy('totalCarbonCredits', 'desc'));
   }, [firestore]);
 
@@ -42,7 +41,9 @@ export function LeaderboardPage({ setActiveView }: LeaderboardPageProps) {
 
     const unsubscribe = onSnapshot(usersQuery, 
         (snapshot) => {
-            const data = snapshot.docs.map(doc => doc.data() as UserProfile);
+            const data = snapshot.docs
+                .map(doc => ({ id: doc.id, ...doc.data() } as UserProfile))
+                .filter(user => user.totalCarbonCredits && user.totalCarbonCredits > 0);
             setLeaderboardData(data);
             setIsLoading(false);
             setError(null);
@@ -92,7 +93,7 @@ export function LeaderboardPage({ setActiveView }: LeaderboardPageProps) {
             </Alert>
           )}
 
-          {!isLoading && !error && (
+          {!isLoading && !error && leaderboardData.length > 0 && (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -107,7 +108,7 @@ export function LeaderboardPage({ setActiveView }: LeaderboardPageProps) {
                     key={entry.id}
                     className={cn(user && entry.id === user.uid ? 'bg-primary/10' : '')}
                   >
-                    <TableCell className="font-bold text-lg">#{entry.rank || index + 1}</TableCell>
+                    <TableCell className="font-bold text-lg">#{index + 1}</TableCell>
                     <TableCell className="font-medium">{entry.fullName}{user && entry.id === user.uid ? ' (You)' : ''}</TableCell>
                     <TableCell className="text-right font-bold text-primary font-mono flex items-center justify-end gap-2">
                       <Award className="w-4 h-4 text-yellow-500" />
@@ -117,6 +118,13 @@ export function LeaderboardPage({ setActiveView }: LeaderboardPageProps) {
                 ))}
               </TableBody>
             </Table>
+          )}
+
+          {!isLoading && !error && leaderboardData.length === 0 && (
+              <div className="text-center text-muted-foreground py-12">
+                <p className="text-lg">The leaderboard is empty.</p>
+                <p>Log your first climate-smart activity to get on the board!</p>
+              </div>
           )}
         </CardContent>
       </Card>
