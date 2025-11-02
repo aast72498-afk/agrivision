@@ -96,21 +96,6 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
             getFileAsDataUri(data.pesticidePhoto),
         ]);
 
-        const result = await calculateCarbonCredits({
-            userId: user.uid,
-            activityType: data.activityType,
-            area: data.area,
-            pesticideUsed: data.pesticideUsed,
-            pesticideAmount: data.pesticideAmount,
-            notes: data.notes,
-            activityPhotoUrl,
-            cropPhotoUrl,
-            pesticidePhotoUrl,
-        });
-        
-        setAnalysisResult(result);
-        setIsResultOpen(true);
-
         // This will trigger the onNewActivity cloud function
         await addDoc(collection(firestore, 'activities'), {
             userId: user.uid,
@@ -122,14 +107,13 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
             photoUrls: [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl].filter(Boolean),
             status: 'Pending', // Let the backend function decide the final status
             createdAt: serverTimestamp(),
-            // from the AI - will be updated by the cloud function
-            calculatedCredits: result.estimatedCO2SavedKg,
-            advice: result.reductionAdvice
+            calculatedCredits: 0, // placeholder
+            advice: ''
         });
         
         toast({
-            title: 'Activity Verified!',
-            description: `You have earned ${result.estimatedCO2SavedKg.toFixed(2)} credits.`,
+            title: 'Activity Submitted!',
+            description: `Your activity is being verified. Credits will be awarded shortly.`,
         });
         reset();
 
@@ -186,7 +170,7 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
                 </CardContent>
                 <CardFooter>
                   <Button type="submit" disabled={isSubmitting} className="w-full">
-                    {isSubmitting ? 'Analyzing...' : 'Log Activity & Get Credits'}
+                    {isSubmitting ? 'Submitting...' : 'Log Activity & Get Credits'}
                   </Button>
                 </CardFooter>
               </Card>
@@ -292,6 +276,10 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
                   </TableBody>
               </Table>
           </CardContent>
+          <CardFooter className="flex justify-end items-center gap-2 font-semibold text-lg">
+            Total Earned Credits: 
+            <span className="text-primary font-bold">{userProfile?.totalCarbonCredits?.toFixed(2) || '0.00'}</span>
+          </CardFooter>
       </Card>
 
        {analysisResult && (
