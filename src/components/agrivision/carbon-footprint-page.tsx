@@ -286,9 +286,9 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
                   <TableBody>
                       {hardcodedLeaderboardData.length > 0 ? (
                           hardcodedLeaderboardData.map((u) => (
-                              <TableRow key={u.id} className={u.id === user?.uid ? 'bg-primary/10' : ''}>
+                              <TableRow key={u.id} className={u.userId === user?.uid ? 'bg-primary/10' : ''}>
                                   <TableCell className="font-medium">#{u.rank}</TableCell>
-                                  <TableCell>{u.fullName} {u.id === user?.uid && '(You)'}</TableCell>
+                                  <TableCell>{u.fullName} {u.userId === user?.uid && '(You)'}</TableCell>
                                   <TableCell className="text-right font-medium">{u.totalCarbonCredits?.toFixed(2) || '0.00'}</TableCell>
                               </TableRow>
                           ))
@@ -454,3 +454,5 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
     </div>
   );
 };
+
+    
