@@ -92,6 +92,10 @@ export type ActivityLog = {
     calculatedCredits: number;
     photoUrls: string[];
     advice?: string;
+    name?: string; // For leaderboard
+    email?: string; // For leaderboard
+    carbonScore?: number; // For leaderboard
+    verified?: boolean; // For leaderboard
 };
 
 export type Suggestion = {
@@ -119,7 +123,7 @@ export type CarbonPractice = {
     unit: string;
 };
 
-export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts' | 'carbon';
+export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts' | 'carbon' | 'leaderboard';
 
 export interface AuthContextType {
   user: User | null;
@@ -168,5 +172,3 @@ export type ClimateDiseaseRiskOutput = {
     heatmapZones: HeatmapZone[];
     highRiskDiseases: DiseaseRisk[];
 };
-
-    

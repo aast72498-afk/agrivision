@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, collection, addDoc, serverTimestamp, query, where } from 'firebase/firestore';
-import type { CarbonPractice, UserProfile, CalculateCarbonCreditsOutput, ActivityLog } from '@/types';
+import type { CarbonPractice, UserProfile, CalculateCarbonCreditsOutput, ActivityLog, ViewType } from '@/types';
 import { Upload, Coins, Trophy, Leaf, Sparkles, CheckCircle, XCircle, BarChart, Award } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
 import practicesData from '@/lib/carbon-practices.json';
@@ -37,7 +37,11 @@ const activitySchema = z.object({
 
 type ActivityFormValues = z.infer<typeof activitySchema>;
 
-export function CarbonFootprintPage() {
+interface CarbonFootprintPageProps {
+  setActiveView: (view: ViewType) => void;
+}
+
+export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps) {
   const { toast } = useToast();
   const { user } = useAuth();
   const firestore = useFirestore();
@@ -118,6 +122,9 @@ export function CarbonFootprintPage() {
             photoUrls: [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl].filter(Boolean),
             status: 'Pending', // Let the backend function decide the final status
             createdAt: serverTimestamp(),
+            // from the AI - will be updated by the cloud function
+            calculatedCredits: result.estimatedCO2SavedKg,
+            advice: result.reductionAdvice
         });
         
         toast({
@@ -138,7 +145,10 @@ export function CarbonFootprintPage() {
   
   return (
     <div className="container mx-auto px-4 py-8 space-y-8">
-      <h1 className="text-3xl font-bold">Carbon Credits Dashboard</h1>
+        <div className="flex justify-between items-center">
+            <h1 className="text-3xl font-bold">Carbon Credits Dashboard</h1>
+            <Button onClick={() => setActiveView('leaderboard')}>View Leaderboard</Button>
+        </div>
       
       <div className="grid lg:grid-cols-3 gap-6">
         <StatCard 
@@ -426,5 +436,3 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
     </div>
   );
 };
-
-    

@@ -15,6 +15,7 @@ import { MyCropsPage } from '@/components/agrivision/my-crops-page';
 import { RegisterExpertPage } from '@/components/agrivision/register-expert-page';
 import { ExpertsPage } from '@/components/agrivision/experts-page';
 import { CarbonFootprintPage } from '@/components/agrivision/carbon-footprint-page';
+import { LeaderboardPage } from '@/components/agrivision/leaderboard-page';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '@/lib/i18n';
 
@@ -24,7 +25,7 @@ export default function Home() {
   const { user, loading } = useAuth();
 
   const handleNavigate = (view: ViewType) => {
-    if ((view === 'profile' || view === 'dashboard' || view === 'crops' || view === 'registerExpert' || view === 'carbon') && !user) {
+    if ((view === 'profile' || view === 'dashboard' || view === 'crops' || view === 'registerExpert' || view === 'carbon' || view === 'leaderboard') && !user) {
         setIsAuthDialogOpen(true);
     } else {
         setActiveView(view);
@@ -55,7 +56,9 @@ export default function Home() {
       case 'experts':
         return <ExpertsPage />;
       case 'carbon':
-        return user ? <CarbonFootprintPage /> : <HomePage setActiveView={handleNavigate} />;
+        return user ? <CarbonFootprintPage setActiveView={setActiveView} /> : <HomePage setActiveView={handleNavigate} />;
+      case 'leaderboard':
+        return user ? <LeaderboardPage setActiveView={setActiveView} /> : <HomePage setActiveView={handleNavigate} />;
       default:
         return <HomePage setActiveView={handleNavigate} />;
     }
