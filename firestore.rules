@@ -71,7 +71,7 @@ service cloud.firestore {
      */
     match /users/{userId}/scans/{scanId} {
       allow get: if isOwner(userId);
-      allow list: if false;
+      allow list: if isOwner(userId);
       allow create: if isOwner(userId);
       allow update: if isOwner(userId);
       allow delete: if isOwner(userId);
@@ -86,7 +86,7 @@ service cloud.firestore {
      */
     match /users/{userId}/crops/{cropId} {
       allow get: if isOwner(userId);
-      allow list: if false;
+      allow list: if isOwner(userId);
       allow create: if isOwner(userId);
       allow update: if isOwner(userId);
       allow delete: if isOwner(userId);
