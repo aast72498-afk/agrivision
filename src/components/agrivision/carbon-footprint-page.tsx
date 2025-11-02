@@ -153,7 +153,7 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
       <div className="grid lg:grid-cols-3 gap-6">
         <StatCard 
           title="Your Total Credits" 
-          value={userProfile?.totalCarbonCredits?.toFixed(2) || '0'} 
+          value={userProfile?.totalCarbonCredits?.toFixed(2) || '0.00'} 
           icon={Coins} 
           isLoading={isProfileLoading}
         />
@@ -436,3 +436,5 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
     </div>
   );
 };
+
+    
