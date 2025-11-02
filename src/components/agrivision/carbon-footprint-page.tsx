@@ -59,11 +59,11 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
     return query(collection(firestore, 'activities'), where('userId', '==', user.uid));
   }, [user, firestore]);
 
-  const leaderboardRef = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
+  const leaderboardQuery = useMemoFirebase(() => firestore ? query(collection(firestore, 'users'), orderBy('totalCarbonCredits', 'desc')) : null, [firestore]);
   
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
-  const { data: leaderboard, isLoading: isLeaderboardLoading } = useCollection<UserProfile>(leaderboardRef);
+  const { data: leaderboard, isLoading: isLeaderboardLoading } = useCollection<UserProfile>(leaderboardQuery);
 
   const totalEarnedCredits = useMemo(() => {
     if (!activities) return 0;
