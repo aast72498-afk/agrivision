@@ -66,10 +66,10 @@ export function AdminVerificationPage({ setActiveView }: AdminVerificationPagePr
   const handleVerify = (activityId: string) => {
     if (!firestore) return;
     const activityRef = doc(firestore, 'activities', activityId);
-    updateDocumentNonBlocking(activityRef, { verified: true, status: 'Approved' });
+    updateDocumentNonBlocking(activityRef, { status: 'Approved' });
     toast({
         title: "Success",
-        description: "User verified successfully ✅",
+        description: "Activity approved successfully ✅",
     });
   };
 
