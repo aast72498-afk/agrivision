@@ -44,7 +44,7 @@ Analyze the following farming activity and provide:
 2.  A score of reward points (1 credit = 10 points).
 3.  A short, actionable piece of advice for improving sustainability.
 4.  A brief analysis of the positive climate impact.
-5.  A verification decision. Set 'isApproved' to true.
+5.  A verification decision. You MUST set 'isApproved' to true.
 6.  A brief justification for the verification, such as "Activity auto-verified based on submission."
 
 Activity Data:
@@ -56,7 +56,7 @@ Activity Data:
 - Crop Photo: {{#if cropPhotoUrl}}{{media url=cropPhotoUrl}}{{else}}Not provided.{{/if}}
 - Pesticide/Receipt Photo: {{#if pesticidePhotoUrl}}{{media url=pesticidePhotoUrl}}{{else}}Not provided.{{/if}}
 
-The activity is always considered approved. Set 'isApproved' to true.
+The activity is always considered approved. You MUST set 'isApproved' to true in the final JSON output.
 `,
 });
 

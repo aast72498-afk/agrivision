@@ -54,6 +54,7 @@ export const onNewActivity = onDocumentCreated("activities/{activityId}", async 
     analysisResult = {
         estimatedCO2SavedKg: 1.5, // Default credit value
         reductionAdvice: "AI analysis could not be completed, but your activity has been approved. Keep up the great work!",
+        climateImpactAnalysis: `Your activity '${activity.activityType}' contributes positively to the environment.`,
     };
     await snapshot.ref.update({ 
         status: 'Approved', 
@@ -74,7 +75,7 @@ export const onNewActivity = onDocumentCreated("activities/{activityId}", async 
     // 4. Create a new suggestion document
     const suggestionRef = db.collection("suggestions").doc();
     // Use a default message if climateImpactAnalysis is not available
-    const suggestionText = analysisResult.climateImpactAnalysis || `Your activity '${activity.activityType}' contributes positively to the environment.`;
+    const suggestionText = analysisResult.climateImpactAnalysis;
     await suggestionRef.set({
         userId: userId,
         relatedActivityId: activityId,
