@@ -43,14 +43,6 @@ interface CarbonFootprintPageProps {
   setActiveView: (view: ViewType) => void;
 }
 
-// Hardcoded leaderboard data for immediate display
-const hardcodedLeaderboardData: UserProfile[] = [
-    { id: "user-1", userId: "user-1-uid", fullName: "Prasad Dhikale", farmName: "Green Valley Farms", location: "Satara, Maharashtra", district: "Satara", phone: "+91-9988776655", farmSize: 50, unitSystem: "metric", smsNotificationsEnabled: true, emailNotificationsEnabled: true, pushNotificationsEnabled: true, totalCarbonCredits: 150.5, rank: 1 },
-    { id: "user-2", userId: "user-2-uid", fullName: "Kaif Sayyad", farmName: "Sunrise Agro", location: "Nashik, Maharashtra", district: "Nashik", phone: "+91-9988776656", farmSize: 75, unitSystem: "metric", smsNotificationsEnabled: false, emailNotificationsEnabled: true, pushNotificationsEnabled: true, totalCarbonCredits: 125.2, rank: 2 },
-    { id: "user-3", userId: "user-3-uid", fullName: "Aditya Uphade", farmName: "Patel Organics", location: "Baramati, Maharashtra", district: "Pune", phone: "+91-9988776657", farmSize: 30, unitSystem: "metric", smsNotificationsEnabled: true, emailNotificationsEnabled: false, pushNotificationsEnabled: true, totalCarbonCredits: 98.7, rank: 3 },
-];
-
-
 export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps) {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -66,7 +58,7 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
     if (!user || !firestore) return null;
     return query(collection(firestore, 'activities'), where('userId', '==', user.uid));
   }, [user, firestore]);
-  
+
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
   
@@ -74,6 +66,43 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
     if (!activities) return 0;
     return activities.reduce((sum, activity) => sum + (activity.calculatedCredits || 0), 0);
   }, [activities]);
+  
+  // Use a memoized value for the leaderboard data
+  const leaderboardData = useMemo(() => {
+    const baseData: UserProfile[] = [
+        { id: "user-1", userId: "user-1-uid", fullName: "Prasad Dhikale", farmName: "Green Valley Farms", location: "Satara, Maharashtra", district: "Satara", phone: "+91-9988776655", farmSize: 50, unitSystem: "metric", smsNotificationsEnabled: true, emailNotificationsEnabled: true, pushNotificationsEnabled: true, totalCarbonCredits: 150.5, rank: 1 },
+        { id: "user-2", userId: "user-2-uid", fullName: "Kaif Sayyad", farmName: "Sunrise Agro", location: "Nashik, Maharashtra", district: "Nashik", phone: "+91-9988776656", farmSize: 75, unitSystem: "metric", smsNotificationsEnabled: false, emailNotificationsEnabled: true, pushNotificationsEnabled: true, totalCarbonCredits: 125.2, rank: 2 },
+        { id: "user-3", userId: "user-3-uid", fullName: "Aditya Uphade", farmName: "Patel Organics", location: "Baramati, Maharashtra", district: "Pune", phone: "+91-9988776657", farmSize: 30, unitSystem: "metric", smsNotificationsEnabled: true, emailNotificationsEnabled: false, pushNotificationsEnabled: true, totalCarbonCredits: 98.7, rank: 3 },
+    ];
+
+    if (user && userProfile) {
+        // Find if user is in the base data
+        const userIndex = baseData.findIndex(u => u.userId === user.uid || u.id === user.uid);
+        
+        const currentUserData: UserProfile = {
+            ...userProfile,
+            id: user.uid,
+            userId: user.uid,
+            totalCarbonCredits: totalEarnedCredits,
+        };
+
+        if (userIndex > -1) {
+            // Update user's data in the list
+            baseData[userIndex] = currentUserData;
+        } else {
+            // Add user to the list if not present
+            baseData.push(currentUserData);
+        }
+        
+        // Re-sort and re-rank
+        baseData.sort((a, b) => (b.totalCarbonCredits ?? 0) - (a.totalCarbonCredits ?? 0));
+        baseData.forEach((u, index) => {
+            u.rank = index + 1;
+        });
+    }
+    
+    return baseData;
+  }, [user, userProfile, totalEarnedCredits]);
 
   const formMethods = useForm<ActivityFormValues>({
     resolver: zodResolver(activitySchema),
@@ -284,8 +313,8 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
                       </TableRow>
                   </TableHeader>
                   <TableBody>
-                      {hardcodedLeaderboardData.length > 0 ? (
-                          hardcodedLeaderboardData.map((u) => (
+                      {leaderboardData.length > 0 ? (
+                          leaderboardData.map((u) => (
                               <TableRow key={u.id} className={u.userId === user?.uid ? 'bg-primary/10' : ''}>
                                   <TableCell className="font-medium">#{u.rank}</TableCell>
                                   <TableCell>{u.fullName} {u.userId === user?.uid && '(You)'}</TableCell>
@@ -455,4 +484,5 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
   );
 };
 
+    
     
