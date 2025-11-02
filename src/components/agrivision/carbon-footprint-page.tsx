@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from 'react';
@@ -13,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, addDoc, serverTimestamp, query, where } from 'firebase/firestore';
 import type { CarbonPractice, UserProfile, CalculateCarbonCreditsOutput, ActivityLog } from '@/types';
 import { Upload, Coins, Trophy, Leaf, Sparkles, CheckCircle, XCircle, BarChart, Award } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
@@ -46,11 +47,16 @@ export function CarbonFootprintPage() {
   const [isResultOpen, setIsResultOpen] = useState(false);
 
   const userProfileRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
-  const activitiesRef = useMemoFirebase(() => user ? collection(firestore, 'activities') : null, [user, firestore]);
+  
+  const activitiesQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(collection(firestore, 'activities'), where('userId', '==', user.uid));
+  }, [user, firestore]);
+
   const leaderboardRef = useMemoFirebase(() => firestore ? collection(firestore, 'users') : null, [firestore]);
   
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
-  const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesRef);
+  const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
   const { data: leaderboard, isLoading: isLeaderboardLoading } = useCollection<UserProfile>(leaderboardRef);
 
   const formMethods = useForm<ActivityFormValues>({
@@ -416,3 +422,5 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
     </div>
   );
 };
+
+    
