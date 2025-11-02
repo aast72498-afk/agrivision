@@ -159,7 +159,7 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
     <div className="container mx-auto px-4 py-8 space-y-8">
         <div className="flex justify-between items-center">
             <h1 className="text-3xl font-bold">Carbon Credits Dashboard</h1>
-            <Button onClick={() => setActiveView('leaderboard')}>View Leaderboard</Button>
+            <Button onClick={() => setActiveView('leaderboard')}>View Full Leaderboard</Button>
         </div>
       
       <div className="grid lg:grid-cols-3 gap-6">
@@ -184,78 +184,32 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
         />
       </div>
 
-      <div className="grid lg:grid-cols-5 gap-8">
-        <div className="lg:col-span-3">
-          <FormProvider {...formMethods}>
-            <form onSubmit={handleSubmit(onSubmit)}>
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><Leaf /> Log a Climate-Smart Activity</CardTitle>
-                  <CardDescription>Submit your activities to get them verified and earn carbon credits.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4 max-h-[60vh] overflow-y-auto pr-3">
-                  <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
-                </CardContent>
-                <CardFooter>
-                  <Button type="submit" disabled={isSubmitting} className="w-full">
-                    {isSubmitting ? 'Analyzing & Submitting...' : 'Log Activity & Get Credits'}
-                  </Button>
-                </CardFooter>
-              </Card>
-            </form>
-          </FormProvider>
-        </div>
-
-        <div className="lg:col-span-2">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Leaderboard</CardTitle>
-                    <CardDescription>Top 5 users by carbon credits.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Rank</TableHead>
-                                <TableHead>Farmer</TableHead>
-                                <TableHead className="text-right">Credits</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {isLeaderboardLoading ? (
-                                [...Array(5)].map((_, i) => (
-                                    <TableRow key={i}>
-                                        <TableCell><Skeleton className="h-4 w-4" /></TableCell>
-                                        <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                                        <TableCell className="text-right"><Skeleton className="h-4 w-8 ml-auto" /></TableCell>
-                                    </TableRow>
-                                ))
-                            ) : leaderboard && leaderboard.length > 0 ? (
-                                leaderboard.filter(u => u.totalCarbonCredits && u.totalCarbonCredits > 0).sort((a, b) => (b.totalCarbonCredits || 0) - (a.totalCarbonCredits || 0)).slice(0, 5).map((u, index) => (
-                                    <TableRow key={u.id} className={u.id === user?.uid ? 'bg-primary/10' : ''}>
-                                        <TableCell className="font-medium">#{index + 1}</TableCell>
-                                        <TableCell>{u.fullName} {u.id === user?.uid && '(You)'}</TableCell>
-                                        <TableCell className="text-right font-medium">{u.totalCarbonCredits?.toFixed(2) || '0.00'}</TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
-                                <TableRow>
-                                    <TableCell colSpan={3} className="text-center h-24 text-muted-foreground">
-                                        No users on the leaderboard yet.
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        </div>
-      </div>
+      <Card>
+        <FormProvider {...formMethods}>
+          <form onSubmit={handleSubmit(onSubmit)}>
+            
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2"><Leaf /> Log a Climate-Smart Activity</CardTitle>
+                <CardDescription>Submit your activities to get them verified and earn carbon credits.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 max-h-[60vh] overflow-y-auto pr-3">
+                <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
+              </CardContent>
+              <CardFooter>
+                <Button type="submit" disabled={isSubmitting} className="w-full">
+                  {isSubmitting ? 'Analyzing & Submitting...' : 'Log Activity & Get Credits'}
+                </Button>
+              </CardFooter>
+            
+          </form>
+        </FormProvider>
+      </Card>
+      
 
       <Card>
           <CardHeader>
               <CardTitle>Recent Activity History</CardTitle>
-              <CardDescription>Your last 5 logged activities and their status.</CardDescription>
+              <CardDescription>A log of your climate-smart activities.</CardDescription>
           </CardHeader>
           <CardContent>
               <Table>
@@ -308,6 +262,49 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
             Total Earned Credits: 
             <span className="text-primary font-bold">{totalEarnedCredits.toFixed(2)}</span>
           </CardFooter>
+      </Card>
+
+      <Card>
+          <CardHeader>
+              <CardTitle>Leaderboard</CardTitle>
+              <CardDescription>Top users by carbon credits earned.</CardDescription>
+          </CardHeader>
+          <CardContent>
+              <Table>
+                  <TableHeader>
+                      <TableRow>
+                          <TableHead>Rank</TableHead>
+                          <TableHead>Farmer</TableHead>
+                          <TableHead className="text-right">Credits</TableHead>
+                      </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                      {isLeaderboardLoading ? (
+                          [...Array(5)].map((_, i) => (
+                              <TableRow key={i}>
+                                  <TableCell><Skeleton className="h-4 w-4" /></TableCell>
+                                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                                  <TableCell className="text-right"><Skeleton className="h-4 w-8 ml-auto" /></TableCell>
+                              </TableRow>
+                          ))
+                      ) : leaderboard && leaderboard.length > 0 ? (
+                          leaderboard.filter(u => u.totalCarbonCredits && u.totalCarbonCredits > 0).sort((a, b) => (b.totalCarbonCredits || 0) - (a.totalCarbonCredits || 0)).map((u, index) => (
+                              <TableRow key={u.id} className={u.id === user?.uid ? 'bg-primary/10' : ''}>
+                                  <TableCell className="font-medium">#{index + 1}</TableCell>
+                                  <TableCell>{u.fullName} {u.id === user?.uid && '(You)'}</TableCell>
+                                  <TableCell className="text-right font-medium">{u.totalCarbonCredits?.toFixed(2) || '0.00'}</TableCell>
+                              </TableRow>
+                          ))
+                      ) : (
+                          <TableRow>
+                              <TableCell colSpan={3} className="text-center h-24 text-muted-foreground">
+                                  No users on the leaderboard yet.
+                              </TableCell>
+                          </TableRow>
+                      )}
+                  </TableBody>
+              </Table>
+          </CardContent>
       </Card>
 
        {analysisResult && (
@@ -460,5 +457,3 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
     </div>
   );
 };
-
-    
