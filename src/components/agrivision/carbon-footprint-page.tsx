@@ -137,7 +137,7 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
       <div className="grid lg:grid-cols-3 gap-6">
         <StatCard 
           title="Your Total Credits" 
-          value={userProfile?.totalCarbonCredits?.toFixed(2) || '0.00'} 
+          value={userProfile?.totalCarbonCredits?.toFixed(2) ?? '0.00'} 
           icon={Coins} 
           isLoading={isProfileLoading}
         />
@@ -207,7 +207,7 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
                                     <TableRow key={u.id} className={u.id === user?.uid ? 'bg-primary/10' : ''}>
                                         <TableCell className="font-medium">#{index + 1}</TableCell>
                                         <TableCell>{u.fullName} {u.id === user?.uid && '(You)'}</TableCell>
-                                        <TableCell className="text-right font-medium">{u.totalCarbonCredits?.toFixed(2) || '0'}</TableCell>
+                                        <TableCell className="text-right font-medium">{u.totalCarbonCredits?.toFixed(2) || '0.00'}</TableCell>
                                     </TableRow>
                                 ))
                             ) : (
@@ -278,7 +278,7 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
           </CardContent>
           <CardFooter className="flex justify-end items-center gap-2 font-semibold text-lg">
             Total Earned Credits: 
-            <span className="text-primary font-bold">{userProfile?.totalCarbonCredits?.toFixed(2) || '0.00'}</span>
+            <span className="text-primary font-bold">{userProfile?.totalCarbonCredits?.toFixed(2) ?? '0.00'}</span>
           </CardFooter>
       </Card>
 
