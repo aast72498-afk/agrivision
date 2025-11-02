@@ -39,30 +39,22 @@ service cloud.firestore {
 
       /**
        * @description Enforces document ownership for /users/{userId}/scans/{scanId}.
-       * @path /users/{userId}/scans/{scanId}
-       * @principle Enforces document ownership for writes and reads on individual documents.
+       * A user can read/write their own scan documents and list their own scans.
        */
       match /scans/{scanId} {
         allow read, write: if isOwner(userId);
       }
-      /**
-       * @description A user can list their own scans.
-       */
       match /scans {
         allow list: if isOwner(userId);
       }
       
       /**
        * @description Enforces document ownership for /users/{userId}/crops/{cropId}.
-       * @path /users/{userId}/crops/{cropId}
-       * @principle Enforces document ownership for writes and reads on individual documents.
+       * A user can read/write their own crop documents and list their own crops.
        */
       match /crops/{cropId} {
         allow read, write: if isOwner(userId);
       }
-      /**
-       * @description A user can list their own crops.
-       */
       match /crops {
           allow list: if isOwner(userId);
       }
