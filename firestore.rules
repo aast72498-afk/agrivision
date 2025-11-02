@@ -36,6 +36,32 @@ service cloud.firestore {
       allow create: if isSignedIn() && isOwner(userId);
       allow update: if isExistingOwner(userId);
       allow delete: if false;
+
+      /**
+       * @description Enforces document ownership for /users/{userId}/scans/{scanId}.
+       * @path /users/{userId}/scans/{scanId}
+       * @allow (get, create, update, delete) if the user is the owner.
+       * @deny (get, create, update, delete) if the user is not the owner.
+       * @principle Enforces document ownership for writes and reads.
+       */
+      match /scans/{scanId} {
+        allow get, create, update, delete: if isOwner(userId);
+      }
+      
+      // A user can list their own scans.
+      allow list: if isOwner(userId);
+
+      /**
+       * @description Enforces document ownership for /users/{userId}/crops/{cropId}.
+       * @path /users/{userId}/crops/{cropId}
+       * @allow (get, create, update, delete) if the user is the owner.
+       * @deny (get, create, update, delete) if the user is not the owner.
+       * @principle Enforces document ownership for writes and reads.
+       */
+      match /crops/{cropId} {
+        allow get, create, update, delete: if isOwner(userId);
+        allow list: if isOwner(userId);
+      }
     }
 
     /**
@@ -60,36 +86,6 @@ service cloud.firestore {
     match /experts/{expertId} {
       allow get, list: if true;
       allow create, update, delete: if false;
-    }
-
-    /**
-     * @description Enforces document ownership for /users/{userId}/scans/{scanId}.
-     * @path /users/{userId}/scans/{scanId}
-     * @allow (get, create, update, delete) if the user is the owner.
-     * @deny (get, create, update, delete) if the user is not the owner.
-     * @principle Enforces document ownership for writes and reads.
-     */
-    match /users/{userId}/scans/{scanId} {
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId);
-      allow delete: if isOwner(userId);
-    }
-
-    /**
-     * @description Enforces document ownership for /users/{userId}/crops/{cropId}.
-     * @path /users/{userId}/crops/{cropId}
-     * @allow (get, create, update, delete) if the user is the owner.
-     * @deny (get, create, update, delete) if the user is not the owner.
-     * @principle Enforces document ownership for writes and reads.
-     */
-    match /users/{userId}/crops/{cropId} {
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update: if isOwner(userId);
-      allow delete: if isOwner(userId);
     }
 
     /**
