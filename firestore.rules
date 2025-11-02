@@ -32,7 +32,7 @@ service cloud.firestore {
      */
     match /users/{userId} {
       allow get: if isOwner(userId);
-      allow list: if false; // Disallowing listing of users for security.
+      allow list: if isSignedIn(); // Allow listing for leaderboard
       allow create: if isSignedIn() && isOwner(userId);
       allow update: if isExistingOwner(userId);
       allow delete: if isExistingOwner(userId);
@@ -93,15 +93,14 @@ service cloud.firestore {
     }
 
     /**
-     * @description Activity logs are publicly readable.
+     * @description Activity logs can be created by any authenticated user, but only read by their owner.
      * @path /activities/{activityId}
-     * @allow (get, list) to anyone.
-     * @allow (create, update, delete) to no one.
-     * @principle Public read, no write access.
      */
     match /activities/{activityId} {
-      allow get, list: if true;
-      allow create, update, delete: if false;
+        allow read: if request.auth.uid == resource.data.userId;
+        allow list: if request.auth.uid == request.query.where.userId;
+        allow create: if isSignedIn();
+        allow update, delete: if false; // Updates handled by backend functions
     }
 
       /**
