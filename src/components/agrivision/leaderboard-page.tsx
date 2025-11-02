@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from 'react';
-import { collection, query, orderBy, onSnapshot, Query, DocumentData } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, Query, DocumentData, where } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
@@ -26,9 +26,10 @@ export function LeaderboardPage({ setActiveView }: LeaderboardPageProps) {
   const { user } = useAuth();
   const firestore = useFirestore();
 
+  // Query users that have a rank and order by it.
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'users'), orderBy('totalCarbonCredits', 'desc'));
+    return query(collection(firestore, 'users'), where('rank', '>', 0), orderBy('rank', 'asc'));
   }, [firestore]);
 
 
@@ -42,8 +43,7 @@ export function LeaderboardPage({ setActiveView }: LeaderboardPageProps) {
     const unsubscribe = onSnapshot(usersQuery, 
         (snapshot) => {
             const data = snapshot.docs
-                .map(doc => ({ id: doc.id, ...doc.data() } as UserProfile))
-                .filter(user => user.totalCarbonCredits && user.totalCarbonCredits > 0);
+                .map(doc => ({ id: doc.id, ...doc.data() } as UserProfile));
             setLeaderboardData(data);
             setIsLoading(false);
             setError(null);
@@ -74,7 +74,7 @@ export function LeaderboardPage({ setActiveView }: LeaderboardPageProps) {
             </Button>
           </div>
           <CardDescription>
-            See who is leading the way in sustainable farming. Rankings are based on total carbon credits earned.
+            See who is leading the way in sustainable farming. Rankings are updated periodically based on total carbon credits earned.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -103,12 +103,12 @@ export function LeaderboardPage({ setActiveView }: LeaderboardPageProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {leaderboardData.map((entry, index) => (
+                {leaderboardData.map((entry) => (
                   <TableRow
                     key={entry.id}
                     className={cn(user && entry.id === user.uid ? 'bg-primary/10' : '')}
                   >
-                    <TableCell className="font-bold text-lg">#{index + 1}</TableCell>
+                    <TableCell className="font-bold text-lg">#{entry.rank}</TableCell>
                     <TableCell className="font-medium">{entry.fullName}{user && entry.id === user.uid ? ' (You)' : ''}</TableCell>
                     <TableCell className="text-right font-bold text-primary font-mono flex items-center justify-end gap-2">
                       <Award className="w-4 h-4 text-yellow-500" />
