@@ -27,9 +27,10 @@ export const onNewActivity = onDocumentCreated("activities/{activityId}", async 
 
   logger.log(`New activity detected for user ${userId}:`, activity);
 
+  let analysisResult;
   try {
     // 1. Call Gemini to analyze the activity
-    const analysisResult = await calculateCarbonCredits({
+    analysisResult = await calculateCarbonCredits({
         ...activity,
         userId,
         // The flow expects these as data URIs, but the function receives them from the client
@@ -47,6 +48,22 @@ export const onNewActivity = onDocumentCreated("activities/{activityId}", async 
     });
     logger.log(`Activity ${activityId} updated with AI analysis and approved.`);
 
+  } catch (error) {
+    logger.error(`Error during AI analysis for activity ${activityId}:`, error);
+    // If AI fails, approve with default values to ensure credits are still awarded.
+    analysisResult = {
+        estimatedCO2SavedKg: 1.5, // Default credit value
+        reductionAdvice: "AI analysis could not be completed, but your activity has been approved. Keep up the great work!",
+    };
+    await snapshot.ref.update({ 
+        status: 'Approved', 
+        advice: analysisResult.reductionAdvice,
+        calculatedCredits: analysisResult.estimatedCO2SavedKg,
+    });
+     logger.log(`Activity ${activityId} approved with default values after AI failure.`);
+  }
+
+  try {
     // 3. Atomically update the user's total credits
     const userRef = db.collection("users").doc(userId);
     await userRef.update({
@@ -56,20 +73,19 @@ export const onNewActivity = onDocumentCreated("activities/{activityId}", async 
     
     // 4. Create a new suggestion document
     const suggestionRef = db.collection("suggestions").doc();
+    // Use a default message if climateImpactAnalysis is not available
+    const suggestionText = analysisResult.climateImpactAnalysis || `Your activity '${activity.activityType}' contributes positively to the environment.`;
     await suggestionRef.set({
         userId: userId,
         relatedActivityId: activityId,
-        suggestionText: analysisResult.climateImpactAnalysis, // Using this field for the main suggestion
+        suggestionText: suggestionText,
         createdAt: FieldValue.serverTimestamp(),
         isRead: false
     });
     logger.log(`Suggestion created for activity ${activityId}.`);
 
-
   } catch (error) {
-    logger.error(`Error processing activity ${activityId}:`, error);
-    // Optionally, update the activity to a "failed" state, though we are auto-approving
-    await snapshot.ref.update({ status: 'Approved', advice: 'AI analysis could not be completed, but activity was approved.' });
+    logger.error(`Error updating user credits or creating suggestion for activity ${activityId}:`, error);
   }
 });
 
