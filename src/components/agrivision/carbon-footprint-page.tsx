@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, collection, addDoc, serverTimestamp, query, where, orderBy } from 'firebase/firestore';
+import { doc, collection, addDoc, serverTimestamp, query, where } from 'firebase/firestore';
 import type { CarbonPractice, UserProfile, CalculateCarbonCreditsOutput, ActivityLog, ViewType } from '@/types';
 import { Upload, Coins, Trophy, Leaf, Sparkles, CheckCircle, XCircle, BarChart, Award, TestTube } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
@@ -88,14 +88,13 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
   
   // Use a memoized value for the leaderboard data
   const leaderboardData = useMemo(() => {
-    const baseData: Partial<UserProfile>[] = [
+    let baseData: Partial<UserProfile>[] = [
         { id: "user-1", userId: "user-1-uid", fullName: "Prasad Dhikale", totalCarbonCredits: 150.5 },
         { id: "user-2", userId: "user-2-uid", fullName: "Kaif Sayyad", totalCarbonCredits: 125.2 },
         { id: "user-3", userId: "user-3-uid", fullName: "Aditya Uphade", totalCarbonCredits: 98.7 },
     ];
 
     if (user) {
-        // Find if user is in the base data
         const userIndex = baseData.findIndex(u => u.userId === user.uid || u.id === user.uid);
         
         const currentUserData: Partial<UserProfile> = {
@@ -105,20 +104,18 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
             totalCarbonCredits: totalEarnedCredits,
         };
 
-        if (userIndex > -1) {
-            // Update user's data in the list
+        if (userIndex !== -1) {
             baseData[userIndex] = currentUserData;
         } else {
-            // Add user to the list if not present
             baseData.push(currentUserData);
         }
-        
-        // Re-sort and re-rank
-        baseData.sort((a, b) => (b.totalCarbonCredits ?? 0) - (a.totalCarbonCredits ?? 0));
-        baseData.forEach((u, index) => {
-            u.rank = index + 1;
-        });
     }
+    
+    // Re-sort and re-rank
+    baseData.sort((a, b) => (b.totalCarbonCredits ?? 0) - (a.totalCarbonCredits ?? 0));
+    baseData.forEach((u, index) => {
+        u.rank = index + 1;
+    });
     
     return baseData as UserProfile[];
   }, [user, userProfile, totalEarnedCredits]);
@@ -212,7 +209,6 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
     <div className="container mx-auto px-4 py-8 space-y-8">
         <div className="flex justify-between items-center">
             <h1 className="text-3xl font-bold">Carbon Credits Dashboard</h1>
-            <Button onClick={() => setActiveView('leaderboard')}>View Full Leaderboard</Button>
         </div>
       
       <div className="grid lg:grid-cols-3 gap-6">
