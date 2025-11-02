@@ -99,7 +99,7 @@ service cloud.firestore {
     match /activities/{activityId} {
         allow read: if request.auth.uid == resource.data.userId;
         allow list: if request.auth.uid == request.query.where.userId;
-        allow create: if isSignedIn();
+        allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
         allow update, delete: if false; // Updates handled by backend functions
     }
 
