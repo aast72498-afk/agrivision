@@ -24,15 +24,17 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 
+const fileRefinement = (value: any) => value instanceof FileList && value.length > 0;
+
 const activitySchema = z.object({
   activityType: z.string().min(1, 'Please select a practice.'),
   area: z.coerce.number().optional(),
   pesticideUsed: z.string().optional(),
   pesticideAmount: z.coerce.number().optional(),
   notes: z.string().optional(),
-  activityPhoto: z.any().optional(),
-  cropPhoto: z.any().optional(),
-  pesticidePhoto: z.any().optional(),
+  activityPhoto: z.any().refine(fileRefinement, 'Activity photo is required.'),
+  cropPhoto: z.any().refine(fileRefinement, 'Crop photo is required.'),
+  pesticidePhoto: z.any().refine(fileRefinement, 'Pesticide/receipt photo is required.'),
 });
 
 type ActivityFormValues = z.infer<typeof activitySchema>;
@@ -385,8 +387,8 @@ const ActivityFormFields = ({ control, isSubmitting, practices }: { control: any
             </div>
             
             <FileUploadField name="activityPhoto" label="Activity Photo (Proof)" control={control} disabled={isSubmitting} />
-            <FileUploadField name="cropPhoto" label="Crop Photo (Optional)" control={control} disabled={isSubmitting} />
-            <FileUploadField name="pesticidePhoto" label="Pesticide/Receipt Photo (Optional)" control={control} disabled={isSubmitting} />
+            <FileUploadField name="cropPhoto" label="Crop Photo" control={control} disabled={isSubmitting} />
+            <FileUploadField name="pesticidePhoto" label="Pesticide/Receipt Photo" control={control} disabled={isSubmitting} />
         </>
     )
 };
