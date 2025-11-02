@@ -1,6 +1,59 @@
 
 {
   "comment": "This file contains sample data for your Firestore database. You can copy the objects inside the arrays and manually add them as documents to the corresponding collections in the Firebase console.",
+  "users": [
+    {
+      "id": "user-1",
+      "userId": "user-1-uid",
+      "fullName": "Ravi Kumar",
+      "farmName": "Green Valley Farms",
+      "location": "Satara, Maharashtra",
+      "district": "Satara",
+      "phone": "+91-9988776655",
+      "farmSize": 50,
+      "unitSystem": "metric",
+      "smsNotificationsEnabled": true,
+      "emailNotificationsEnabled": true,
+      "pushNotificationsEnabled": true,
+      "totalCarbonCredits": 150.5,
+      "rank": 1,
+      "lastUpdated": "2024-01-01T10:00:00Z"
+    },
+    {
+      "id": "user-2",
+      "userId": "user-2-uid",
+      "fullName": "Priya Sharma",
+      "farmName": "Sunrise Agro",
+      "location": "Nashik, Maharashtra",
+      "district": "Nashik",
+      "phone": "+91-9988776656",
+      "farmSize": 75,
+      "unitSystem": "metric",
+      "smsNotificationsEnabled": false,
+      "emailNotificationsEnabled": true,
+      "pushNotificationsEnabled": true,
+      "totalCarbonCredits": 125.2,
+      "rank": 2,
+      "lastUpdated": "2024-01-01T11:00:00Z"
+    },
+    {
+      "id": "user-3",
+      "userId": "user-3-uid",
+      "fullName": "Amit Patel",
+      "farmName": "Patel Organics",
+      "location": "Baramati, Maharashtra",
+      "district": "Pune",
+      "phone": "+91-9988776657",
+      "farmSize": 30,
+      "unitSystem": "metric",
+      "smsNotificationsEnabled": true,
+      "emailNotificationsEnabled": false,
+      "pushNotificationsEnabled": true,
+      "totalCarbonCredits": 98.7,
+      "rank": 3,
+      "lastUpdated": "2024-01-01T12:00:00Z"
+    }
+  ],
   "experts": [
     {
       "id": "expert-1",
