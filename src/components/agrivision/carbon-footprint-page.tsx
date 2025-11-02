@@ -256,16 +256,20 @@ export function CarbonFootprintPage() {
                               </TableRow>
                           ))
                       ) : activities && activities.length > 0 ? (
-                          activities.slice(0, 5).map(activity => (
+                          activities.sort((a, b) => b.createdAt.toMillis() - a.createdAt.toMillis()).slice(0, 5).map(activity => (
                               <TableRow key={activity.id}>
                                   <TableCell className="font-medium">{activity.activityType}</TableCell>
                                   <TableCell>{activity.createdAt ? format(activity.createdAt.toDate(), 'PP') : 'N/A'}</TableCell>
                                   <TableCell>
-                                      <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">
-                                          Approved
+                                      <span className={`px-2 py-1 text-xs rounded-full ${
+                                          activity.status === 'Approved' ? 'bg-green-100 text-green-800' :
+                                          activity.status === 'Rejected' ? 'bg-red-100 text-red-800' :
+                                          'bg-yellow-100 text-yellow-800'
+                                      }`}>
+                                          {activity.status}
                                       </span>
                                   </TableCell>
-                                  <TableCell className="text-right font-medium">{activity.calculatedCredits?.toFixed(2) || '-'}</TableCell>
+                                  <TableCell className="text-right font-medium">{activity.calculatedCredits?.toFixed(2) ?? '-'}</TableCell>
                               </TableRow>
                           ))
                       ) : (
@@ -422,5 +426,3 @@ const FileUploadField = ({ name, label, control, disabled }: { name: string, lab
     </div>
   );
 };
-
-    
