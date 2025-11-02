@@ -111,6 +111,8 @@ export type CalculateCarbonCreditsOutput = {
     climateImpactAnalysis: string;
     isApproved: boolean;
     verificationDetails: string;
+    pesticideAnalysis: string;
+    properUseAdvice: string;
 };
 
 export type CarbonPractice = {

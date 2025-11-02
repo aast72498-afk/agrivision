@@ -27,6 +27,8 @@ const CalculateCarbonCreditsOutputSchema = z.object({
   climateImpactAnalysis: z.string().describe("A slightly more detailed analysis of the positive climate impact of this activity."),
   isApproved: z.boolean().describe("Whether the activity is approved for credits. This should always be true."),
   verificationDetails: z.string().describe("A brief explanation of why the activity was approved."),
+  pesticideAnalysis: z.string().describe("An analysis of the pesticide from its photo, including its type and general climate impact."),
+  properUseAdvice: z.string().describe("Specific advice on how to use the identified pesticide in a climate-friendly way, including amounts and application methods."),
 });
 export type CalculateCarbonCreditsOutput = z.infer<typeof CalculateCarbonCreditsOutputSchema>;
 
@@ -38,14 +40,16 @@ const prompt = ai.definePrompt({
   name: 'calculateCarbonCreditsPrompt',
   input: { schema: CalculateCarbonCreditsInputSchema },
   output: { schema: CalculateCarbonCreditsOutputSchema },
-  prompt: `You are an expert agricultural analyst and carbon credit calculator.
+  prompt: `You are an expert agricultural analyst and carbon credit calculator specializing in sustainable farming.
 Analyze the following farming activity and provide:
 1.  A realistic estimate of carbon saved (in kg CO₂e). Use a base calculation where 'Zero Tillage' is ~1.5 kg/acre, 'Compost Application' is ~2.5 kg/ton, and other activities are around 1.0 kg/acre.
 2.  A score of reward points (1 credit = 10 points).
-3.  A short, actionable piece of advice for improving sustainability.
+3.  A short, actionable piece of general sustainability advice.
 4.  A brief analysis of the positive climate impact.
-5.  A verification decision. You MUST set 'isApproved' to true.
-6.  A brief justification for the verification, such as "Activity auto-verified based on submission."
+5.  **Pesticide Analysis**: Analyze the pesticide from its photo. Identify it if possible and describe its general impact on the climate and soil.
+6.  **Proper Use Advice**: Based on the pesticide photo, provide very specific advice on the proper amount and application technique to use to minimize climate impact and maximize effectiveness.
+7.  A verification decision. You MUST set 'isApproved' to true.
+8.  A brief justification for the verification, such as "Activity auto-verified based on photo evidence."
 
 Activity Data:
 - Practice Type: {{{activityType}}}

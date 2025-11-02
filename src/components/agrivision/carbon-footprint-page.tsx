@@ -16,7 +16,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, collection, addDoc, serverTimestamp, query, where } from 'firebase/firestore';
 import type { CarbonPractice, UserProfile, CalculateCarbonCreditsOutput, ActivityLog, ViewType } from '@/types';
-import { Upload, Coins, Trophy, Leaf, Sparkles, CheckCircle, XCircle, BarChart, Award } from 'lucide-react';
+import { Upload, Coins, Trophy, Leaf, Sparkles, CheckCircle, XCircle, BarChart, Award, TestTube } from 'lucide-react';
 import { Skeleton } from '../ui/skeleton';
 import practicesData from '@/lib/carbon-practices.json';
 import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
@@ -322,14 +322,22 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
                 {analysisResult.verificationDetails}
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <div className="py-4 space-y-4 text-sm">
+            <div className="py-4 space-y-4 text-sm max-h-[60vh] overflow-y-auto pr-2">
                 <div className="flex justify-between items-center bg-primary/10 p-3 rounded-lg">
                     <span className="font-semibold text-primary flex items-center gap-2"><Award /> Carbon Credits Earned</span>
                     <span className="font-bold text-lg text-primary">{analysisResult.estimatedCO2SavedKg.toFixed(2)} kg CO₂e</span>
                 </div>
                  <div>
-                    <h4 className="font-semibold mb-1 flex items-center gap-2"><Sparkles className="w-4 h-4 text-accent" /> AI-Powered Advice</h4>
+                    <h4 className="font-semibold mb-1 flex items-center gap-2"><Sparkles className="w-4 h-4 text-accent" /> AI-Powered General Advice</h4>
                     <p className="text-muted-foreground bg-muted p-3 rounded-md">{analysisResult.reductionAdvice}</p>
+                 </div>
+                 <div>
+                    <h4 className="font-semibold mb-1 flex items-center gap-2"><TestTube className="w-4 h-4 text-blue-500"/> Pesticide Analysis</h4>
+                    <p className="text-muted-foreground bg-muted p-3 rounded-md">{analysisResult.pesticideAnalysis}</p>
+                 </div>
+                  <div>
+                    <h4 className="font-semibold mb-1 flex items-center gap-2"><Leaf className="w-4 h-4 text-green-500"/> Proper Use Advice</h4>
+                    <p className="text-muted-foreground bg-muted p-3 rounded-md">{analysisResult.properUseAdvice}</p>
                  </div>
                  <div>
                     <h4 className="font-semibold mb-1">Climate Impact Analysis</h4>
