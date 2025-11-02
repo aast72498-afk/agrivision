@@ -91,14 +91,16 @@ service cloud.firestore {
     }
 
     /**
-     * @description Activity logs can be created by any authenticated user, but only read by their owner.
+     * @description Activity logs can be created by any authenticated user. Read and List are restricted to owners.
      * @path /activities/{activityId}
      */
     match /activities/{activityId} {
-        allow read: if request.auth.uid == resource.data.userId;
-        allow list: if request.auth.uid == request.query.where.userId;
-        allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
+        allow read: if isOwner(resource.data.userId);
+        allow create: if isOwner(request.resource.data.userId);
         allow update, delete: if false; // Updates handled by backend functions
+    }
+    match /activities {
+        allow list: if isSignedIn() && request.query.get("userId") == request.auth.uid;
     }
 
       /**
