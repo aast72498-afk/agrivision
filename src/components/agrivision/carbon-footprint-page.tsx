@@ -92,45 +92,66 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
 
   const onSubmit = async (data: ActivityFormValues) => {
     if (!user || !firestore) {
-        toast({ variant: 'destructive', title: 'Not Authenticated', description: 'You must be logged in to log an activity.' });
-        return;
+      toast({ variant: 'destructive', title: 'Not Authenticated', description: 'You must be logged in.' });
+      return;
     }
-
+  
     try {
-        const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
-            getFileAsDataUri(data.activityPhoto),
-            getFileAsDataUri(data.cropPhoto),
-            getFileAsDataUri(data.pesticidePhoto),
-        ]);
-
-        // This will trigger the onNewActivity cloud function
-        await addDoc(collection(firestore, 'activities'), {
-            userId: user.uid,
-            activityType: data.activityType,
-            area: data.area || null,
-            pesticideUsed: data.pesticideUsed || null,
-            pesticideAmount: data.pesticideAmount || null,
-            notes: data.notes || null,
-            photoUrls: [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl].filter(Boolean),
-            status: 'Pending', // Let the backend function decide the final status
-            createdAt: serverTimestamp(),
-            calculatedCredits: 0, // placeholder
-            advice: ''
-        });
-        
-        toast({
-            title: 'Activity Submitted!',
-            description: `Your activity is being verified. Credits will be awarded shortly.`,
-        });
-        reset();
-
+      // Step 1: Get image data URIs
+      const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
+        getFileAsDataUri(data.activityPhoto),
+        getFileAsDataUri(data.cropPhoto),
+        getFileAsDataUri(data.pesticidePhoto),
+      ]);
+  
+      // Step 2: Call AI flow directly from the client
+      const aiResult = await calculateCarbonCredits({
+        userId: user.uid,
+        activityType: data.activityType,
+        area: data.area,
+        pesticideUsed: data.pesticideUsed,
+        pesticideAmount: data.pesticideAmount,
+        notes: data.notes,
+        activityPhotoUrl,
+        cropPhotoUrl,
+        pesticidePhotoUrl,
+      });
+  
+      // Step 3: Show the results in the dialog instantly
+      setAnalysisResult(aiResult);
+      setIsResultOpen(true);
+  
+      // Step 4: Save the complete, verified activity to Firestore
+      // This will trigger the simplified cloud function to update totals
+      await addDoc(collection(firestore, 'activities'), {
+        userId: user.uid,
+        activityType: data.activityType,
+        area: data.area || null,
+        pesticideUsed: data.pesticideUsed || null,
+        pesticideAmount: data.pesticideAmount || null,
+        notes: data.notes || null,
+        photoUrls: [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl].filter(Boolean),
+        status: 'Approved', // Set status directly, as AI verification is done
+        createdAt: serverTimestamp(),
+        calculatedCredits: aiResult.estimatedCO2SavedKg,
+        advice: aiResult.reductionAdvice,
+        climateImpactAnalysis: aiResult.climateImpactAnalysis, // save this for suggestion
+      });
+  
+      toast({
+        title: 'Activity Verified & Logged!',
+        description: `You've earned ${aiResult.estimatedCO2SavedKg.toFixed(2)} credits.`,
+      });
+  
+      reset();
+  
     } catch (error) {
-        console.error("Error during activity submission:", error);
-        toast({
-            variant: "destructive",
-            title: "Submission Failed",
-            description: "Could not submit your activity. Please try again.",
-        });
+      console.error("Error during activity submission and analysis:", error);
+      toast({
+        variant: "destructive",
+        title: "Submission Failed",
+        description: "Could not process your activity. Please try again.",
+      });
     }
   };
   
@@ -177,7 +198,7 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
                 </CardContent>
                 <CardFooter>
                   <Button type="submit" disabled={isSubmitting} className="w-full">
-                    {isSubmitting ? 'Submitting...' : 'Log Activity & Get Credits'}
+                    {isSubmitting ? 'Analyzing & Submitting...' : 'Log Activity & Get Credits'}
                   </Button>
                 </CardFooter>
               </Card>

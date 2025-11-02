@@ -92,6 +92,7 @@ export type ActivityLog = {
     calculatedCredits?: number;
     photoUrls: string[];
     advice?: string;
+    climateImpactAnalysis?: string;
 };
 
 export type Suggestion = {
