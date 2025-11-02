@@ -32,37 +32,35 @@ service cloud.firestore {
      */
     match /users/{userId} {
       allow get: if isOwner(userId);
-      allow list: if isSignedIn(); // Allow listing for leaderboard
+      allow list: if isSignedIn(); // Allow listing for any signed-in user
       allow create: if isSignedIn() && isOwner(userId);
       allow update: if isExistingOwner(userId);
       allow delete: if false;
 
       /**
-       * @description Enforces document ownership for /users/{userId}/scans/{scanId}.
-       * A user can read/write their own scan documents.
+       * @description A user can read/write their own scan documents.
        */
       match /scans/{scanId} {
         allow read, write: if isOwner(userId);
       }
       /**
-       * @description A user can list their own scans.
+       * @description Any signed-in user can list scans (temporary for development).
        */
       match /scans {
-        allow list: if isOwner(userId);
+        allow list: if isSignedIn();
       }
       
       /**
-       * @description Enforces document ownership for /users/{userId}/crops/{cropId}.
-       * A user can read/write their own crop documents.
+       * @description A user can read/write their own crop documents.
        */
       match /crops/{cropId} {
         allow read, write: if isOwner(userId);
       }
       /**
-       * @description A user can list their own crops.
+       * @description Any signed-in user can list crops (temporary for development).
        */
       match /crops {
-          allow list: if isOwner(userId);
+          allow list: if isSignedIn();
       }
     }
 
