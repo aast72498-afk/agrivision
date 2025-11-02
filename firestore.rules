@@ -26,8 +26,8 @@ service cloud.firestore {
     /**
      * @description Enforces document ownership for /users/{userId}.
      * @path /users/{userId}
-     * @allow (get, create, update, delete) if the user is the owner.
-     * @deny (get, create, update, delete) if the user is not the owner.
+     * @allow (get, create, update) if the user is the owner.
+     * @deny (delete)
      * @principle Enforces document ownership for writes and reads.
      */
     match /users/{userId} {
@@ -35,7 +35,7 @@ service cloud.firestore {
       allow list: if isSignedIn(); // Allow listing for leaderboard
       allow create: if isSignedIn() && isOwner(userId);
       allow update: if isExistingOwner(userId);
-      allow delete: if isExistingOwner(userId);
+      allow delete: if false;
     }
 
     /**
