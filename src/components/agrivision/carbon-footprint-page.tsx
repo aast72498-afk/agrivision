@@ -63,6 +63,11 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
   const { data: activities, isLoading: areActivitiesLoading } = useCollection<ActivityLog>(activitiesQuery);
   const { data: leaderboard, isLoading: isLeaderboardLoading } = useCollection<UserProfile>(leaderboardRef);
 
+  const totalEarnedCredits = useMemo(() => {
+    if (!activities) return 0;
+    return activities.reduce((sum, activity) => sum + (activity.calculatedCredits || 0), 0);
+  }, [activities]);
+
   const formMethods = useForm<ActivityFormValues>({
     resolver: zodResolver(activitySchema),
   });
@@ -137,9 +142,9 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
       <div className="grid lg:grid-cols-3 gap-6">
         <StatCard 
           title="Your Total Credits" 
-          value={userProfile?.totalCarbonCredits?.toFixed(2) ?? '0.00'} 
+          value={totalEarnedCredits.toFixed(2)} 
           icon={Coins} 
-          isLoading={isProfileLoading}
+          isLoading={areActivitiesLoading}
         />
         <StatCard 
           title="Your Rank" 
@@ -278,7 +283,7 @@ export function CarbonFootprintPage({ setActiveView }: CarbonFootprintPageProps)
           </CardContent>
           <CardFooter className="flex justify-end items-center gap-2 font-semibold text-lg">
             Total Earned Credits: 
-            <span className="text-primary font-bold">{userProfile?.totalCarbonCredits?.toFixed(2) ?? '0.00'}</span>
+            <span className="text-primary font-bold">{totalEarnedCredits.toFixed(2)}</span>
           </CardFooter>
       </Card>
 
