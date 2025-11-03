@@ -43,13 +43,18 @@ import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { doc, collection } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
-import type { UserProfile, Crop, PesticideInsight } from '@/types';
+import type { UserProfile, Crop, PesticideInsight, ViewType } from '@/types';
 import { Skeleton } from '../ui/skeleton';
 import { Button } from '../ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import Image from 'next/image';
 import { format } from 'date-fns';
 import { getPesticideInsights } from '@/ai/flows/get-pesticide-insights';
+
+// Define the props for DashboardPage to accept setActiveView
+interface DashboardPageProps {
+  setActiveView: (view: ViewType) => void;
+}
 
 const stats = [
     {
@@ -100,7 +105,7 @@ const DISTRIBUTION_COLORS = [
   '#795548', // Brown
 ];
 
-export function DashboardPage() {
+export function DashboardPage({ setActiveView }: DashboardPageProps) {
   const { user, loading: isAuthLoading } = useAuth();
   const firestore = useFirestore();
   const [pesticideData, setPesticideData] = useState<{ insights: PesticideInsight[]; overallAdvice: string } | null>(null);
@@ -195,7 +200,7 @@ export function DashboardPage() {
                         <SelectItem value="90-days">Last 90 Days</SelectItem>
                     </SelectContent>
                 </Select>
-                <Button>
+                <Button onClick={() => setActiveView('crops')}>
                     <Plus className="mr-2 h-4 w-4" />
                     Add Crop
                 </Button>
@@ -352,7 +357,7 @@ export function DashboardPage() {
                   ) : (
                      <div className="text-center text-muted-foreground py-12">
                         <p>No crops added yet.</p>
-                        <Button variant="link" onClick={() => { /* Navigate to 'My Crops' page */ }}>Add your first crop</Button>
+                        <Button variant="link" onClick={() => setActiveView('crops')}>Add your first crop</Button>
                     </div>
                   )}
                 </div>
@@ -399,11 +404,11 @@ export function DashboardPage() {
                 <CardTitle>Quick Actions</CardTitle>
             </CardHeader>
             <CardContent className='grid md:grid-cols-3 gap-4'>
-                <Button size="lg">
+                <Button size="lg" onClick={() => setActiveView('scan')}>
                     <Scan className="mr-2"/>
                     Scan Crop
                 </Button>
-                <Button size="lg" variant="outline">
+                <Button size="lg" variant="outline" onClick={() => setActiveView('carbon')}>
                     <Plus className="mr-2"/>
                     Add Pesticide Entry
                 </Button>
@@ -477,3 +482,5 @@ function DashboardSkeleton() {
     </div>
   );
 }
+
+    

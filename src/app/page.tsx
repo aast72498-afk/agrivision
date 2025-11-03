@@ -43,7 +43,7 @@ export default function Home() {
       case 'home':
         return <HomePage setActiveView={handleNavigate} />;
       case 'dashboard':
-        return <DashboardPage />;
+        return <DashboardPage setActiveView={handleNavigate} />;
       case 'scan':
         return <ScanCropPage />;
       case 'profile':
@@ -88,3 +88,5 @@ export default function Home() {
     </I18nextProvider>
   );
 }
+
+    
