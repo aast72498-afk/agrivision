@@ -39,17 +39,27 @@ import {
   FlaskConical,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { doc, collection } from 'firebase/firestore';
+import { collection, serverTimestamp, query, where, addDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
-import type { UserProfile, Crop, PesticideInsight, ViewType } from '@/types';
+import type { UserProfile, Crop, PesticideInsight, ViewType, CarbonPractice, CalculateCarbonCreditsOutput, ActivityLog } from '@/types';
 import { Skeleton } from '../ui/skeleton';
 import { Button } from '../ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import Image from 'next/image';
 import { format } from 'date-fns';
 import { getPesticideInsights } from '@/ai/flows/get-pesticide-insights';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '../ui/dialog';
+import { useForm, Controller, FormProvider, useFormContext } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { useToast } from '@/hooks/use-toast';
+import practicesData from '@/lib/carbon-practices.json';
+import { Label } from '../ui/label';
+import { Input } from '../ui/input';
+import { Textarea } from '../ui/textarea';
+import { Upload } from 'lucide-react';
+import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
 
 // Define the props for DashboardPage to accept setActiveView
 interface DashboardPageProps {
@@ -110,9 +120,13 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
   const firestore = useFirestore();
   const [pesticideData, setPesticideData] = useState<{ insights: PesticideInsight[]; overallAdvice: string } | null>(null);
   const [isPesticideDataLoading, setIsPesticideDataLoading] = useState(false);
+  const [isLogActivityOpen, setIsLogActivityOpen] = useState(false);
+  const { toast } = useToast();
 
   const userProfileRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
+    // This is incorrect, it should be a doc ref
+    // return collection(firestore, 'users');
     return doc(firestore, 'users', user.uid);
   }, [user, firestore]);
 
@@ -120,8 +134,14 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
     if (!user || !firestore) return null;
     return collection(firestore, `users/${user.uid}/crops`);
   }, [user, firestore]);
+  
+  // This hook is for a single document, but it's being passed a collection reference. This is incorrect.
+  // const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+  // Let's create a correct query. We are fetching a single user's profile.
+  const userProfileQuery = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileQuery);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+
   const { data: crops, isLoading: areCropsLoading } = useCollection<Crop>(cropsRef);
 
   useEffect(() => {
@@ -159,6 +179,43 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
     }));
 
   }, [crops]);
+
+  const handleExportCSV = () => {
+    if (!crops || crops.length === 0) {
+      toast({
+        variant: "destructive",
+        title: "No Data to Export",
+        description: "Please add crops to your portfolio first.",
+      });
+      return;
+    }
+
+    const headers = ["Crop Name", "Planting Date", "Area Planted (acres)", "Status", "Expected Yield (tons)"];
+    const csvRows = [
+      headers.join(','),
+      ...crops.map(crop => [
+        `"${crop.name}"`,
+        `"${format(new Date(crop.plantingDate), 'yyyy-MM-dd')}"`,
+        crop.areaPlanted,
+        `"${crop.status}"`,
+        crop.expectedYield ?? 'N/A'
+      ].join(','))
+    ];
+
+    const csvString = csvRows.join('\n');
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `agrivision_crops_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    toast({ title: "Export Successful", description: "Your crop data has been downloaded." });
+  };
+
 
   const isLoading = isAuthLoading || isProfileLoading || areCropsLoading;
   
@@ -327,7 +384,7 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
                     <CardTitle>Active Crops</CardTitle>
                     <CardDescription>Monitor crop health and growth stages</CardDescription>
                 </div>
-                <Button variant="outline" size="sm">
+                <Button variant="outline" size="sm" onClick={handleExportCSV}>
                     <Download className="h-4 w-4 mr-2" />
                     Export
                 </Button>
@@ -408,11 +465,11 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
                     <Scan className="mr-2"/>
                     Scan Crop
                 </Button>
-                <Button size="lg" variant="outline" onClick={() => setActiveView('carbon')}>
+                <Button size="lg" variant="outline" onClick={() => setIsLogActivityOpen(true)}>
                     <Plus className="mr-2"/>
-                    Add Pesticide Entry
+                    Add Activity Log
                 </Button>
-                <Button size="lg" variant="outline">
+                <Button size="lg" variant="outline" onClick={handleExportCSV}>
                     <Download className="mr-2"/>
                     Export CSV
                 </Button>
@@ -420,6 +477,7 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
         </Card>
 
       </div>
+      <LogActivityDialog open={isLogActivityOpen} onOpenChange={setIsLogActivityOpen} />
     </div>
   );
 }
@@ -483,4 +541,219 @@ function DashboardSkeleton() {
   );
 }
 
+
+// New Dialog Component for Logging Activity
+const fileRefinement = (value: any) => value instanceof FileList && value.length > 0;
+
+const activitySchema = z.object({
+  activityType: z.string().min(1, 'Please select a practice.'),
+  area: z.coerce.number().optional(),
+  pesticideUsed: z.string().optional(),
+  pesticideAmount: z.coerce.number().optional(),
+  notes: z.string().optional(),
+  activityPhoto: z.any().optional(),
+  cropPhoto: z.any().optional(),
+  pesticidePhoto: z.any().optional(),
+});
+type ActivityFormValues = z.infer<typeof activitySchema>;
+
+
+function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
+    const { toast } = useToast();
+    const { user } = useAuth();
+    const firestore = useFirestore();
+    const practices: CarbonPractice[] = practicesData.practices;
     
+    const formMethods = useForm<ActivityFormValues>({
+        resolver: zodResolver(activitySchema),
+    });
+
+    const { handleSubmit, control, reset, formState: { isSubmitting } } = formMethods;
+
+    const getFileAsDataUri = (fileList: FileList | undefined): Promise<string> => {
+        return new Promise((resolve, reject) => {
+            if (!fileList || fileList.length === 0) {
+                resolve('');
+                return;
+            }
+            const file = fileList[0];
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+    };
+
+    const onSubmit = async (data: ActivityFormValues) => {
+        if (!user || !firestore) {
+            toast({ variant: 'destructive', title: 'Not Authenticated', description: 'You must be logged in.' });
+            return;
+        }
+
+        try {
+            const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
+                getFileAsDataUri(data.activityPhoto),
+                getFileAsDataUri(data.cropPhoto),
+                getFileAsDataUri(data.pesticidePhoto),
+            ]);
+
+            const aiResult = await calculateCarbonCredits({
+                userId: user.uid,
+                activityType: data.activityType,
+                area: data.area,
+                pesticideUsed: data.pesticideUsed,
+                pesticideAmount: data.pesticideAmount,
+                notes: data.notes,
+                activityPhotoUrl,
+                cropPhotoUrl,
+                pesticidePhotoUrl,
+            });
+            
+            await addDoc(collection(firestore, 'activities'), {
+                userId: user.uid,
+                activityType: data.activityType,
+                area: data.area || null,
+                pesticideUsed: data.pesticideUsed || null,
+                pesticideAmount: data.pesticideAmount || null,
+                notes: data.notes || null,
+                photoUrls: [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl].filter(Boolean),
+                status: 'Approved',
+                createdAt: serverTimestamp(),
+                calculatedCredits: aiResult.estimatedCO2SavedKg,
+                advice: aiResult.reductionAdvice,
+                climateImpactAnalysis: aiResult.climateImpactAnalysis,
+            });
+
+            toast({
+                title: 'Activity Logged!',
+                description: `You've earned ${aiResult.estimatedCO2SavedKg.toFixed(2)} credits.`,
+            });
+
+            reset();
+            onOpenChange(false);
+
+        } catch (error) {
+            console.error("Error logging activity:", error);
+            toast({
+                variant: "destructive",
+                title: "Submission Failed",
+                description: "Could not process your activity. Please try again.",
+            });
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                    <DialogTitle>Log a New Activity</DialogTitle>
+                    <DialogDescription>
+                        Log a climate-smart activity like pesticide application to earn carbon credits.
+                    </DialogDescription>
+                </DialogHeader>
+                <FormProvider {...formMethods}>
+                    <form onSubmit={handleSubmit(onSubmit)}>
+                        <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto pr-3">
+                           <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
+                        </div>
+                        <DialogFooter>
+                            <Button type="submit" disabled={isSubmitting} className="w-full">
+                                {isSubmitting ? 'Analyzing & Submitting...' : 'Log Activity'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </FormProvider>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+const ActivityFormFields = ({ control, isSubmitting, practices }: { control: any, isSubmitting: boolean, practices: CarbonPractice[] }) => {
+    const {formState: { errors }, register} = useFormContext();
+    return (
+        <>
+            <div className="space-y-2">
+                <Label htmlFor="activityType">Climate-Smart Practice</Label>
+                <Controller
+                    name="activityType"
+                    control={control}
+                    render={({ field }) => (
+                        <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting}>
+                            <SelectTrigger id="activityType">
+                                <SelectValue placeholder="Select a practice" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {practices.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    )}
+                />
+                {errors.activityType && <p className="text-sm text-destructive">{errors.activityType.message?.toString()}</p>}
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                    <Label htmlFor="area">Area (Acres)</Label>
+                    <Input id="area" type="number" placeholder="e.g., 10" {...register('area')} disabled={isSubmitting} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="pesticideAmount">Pesticide Amount (L)</Label>
+                    <Input id="pesticideAmount" type="number" placeholder="e.g., 2.5" {...register('pesticideAmount')} disabled={isSubmitting} />
+                </div>
+            </div>
+
+            <div className="space-y-2">
+                <Label htmlFor="pesticideUsed">Pesticide Used (optional)</Label>
+                <Input id="pesticideUsed" placeholder="e.g., Neem Oil" {...register('pesticideUsed')} disabled={isSubmitting} />
+            </div>
+
+            <div className="space-y-2">
+                <Label htmlFor="notes">Notes (optional)</Label>
+                <Textarea id="notes" placeholder="Add any relevant notes about the activity..." {...register('notes')} disabled={isSubmitting} />
+            </div>
+            
+            <FileUploadField name="activityPhoto" label="Activity Photo (optional)" control={control} disabled={isSubmitting} />
+            <FileUploadField name="cropPhoto" label="Crop Photo (optional)" control={control} disabled={isSubmitting} />
+            <FileUploadField name="pesticidePhoto" label="Pesticide/Receipt Photo (optional)" control={control} disabled={isSubmitting} />
+        </>
+    )
+};
+
+
+const FileUploadField = ({ name, label, control, disabled }: { name: string, label: string, control: any, disabled: boolean }) => {
+  const { formState: { errors }, register } = useFormContext();
+  const [fileName, setFileName] = useState('');
+
+  return (
+    <div className="space-y-2">
+        <Label>{label}</Label>
+        <div className="flex items-center gap-2">
+             <Controller
+                name={name}
+                control={control}
+                render={({ field }) => (
+                    <Input
+                        id={name}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                            field.onChange(e.target.files);
+                            setFileName(e.target.files?.[0]?.name || '');
+                        }}
+                        disabled={disabled}
+                    />
+                )}
+            />
+            <Button asChild variant="outline" size="sm" disabled={disabled}>
+                <label htmlFor={name} className="cursor-pointer">
+                    <Upload className="w-4 h-4 mr-2" />
+                    Choose File
+                </label>
+            </Button>
+            {fileName && <span className="text-sm text-muted-foreground truncate">{fileName}</span>}
+        </div>
+        {errors[name] && <p className="text-sm text-destructive">{errors[name]?.message?.toString()}</p>}
+    </div>
+  );
+};
