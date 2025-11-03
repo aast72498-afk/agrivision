@@ -17,8 +17,12 @@ type Message = {
   content: string;
 };
 
-export function Chatbot() {
-  const [isOpen, setIsOpen] = useState(false);
+interface ChatbotProps {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -58,14 +62,14 @@ export function Chatbot() {
   return (
     <>
       <Button
-        onClick={() => setIsOpen(true)}
+        onClick={() => onOpenChange(true)}
         className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-50 animate-pulse bg-accent hover:bg-accent/90"
         size="icon"
       >
         <AgriVisionLogo className="h-12 w-12 text-accent-foreground" />
         <span className="sr-only">Open AgriBot</span>
       </Button>
-      <Sheet open={isOpen} onOpenChange={setIsOpen}>
+      <Sheet open={isOpen} onOpenChange={onOpenChange}>
         <SheetContent className="flex flex-col">
           <SheetHeader>
             <SheetTitle className="flex items-center gap-2">

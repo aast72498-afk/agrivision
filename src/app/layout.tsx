@@ -27,7 +27,8 @@ export default function RootLayout({
       <body className="font-body antialiased">
         <Providers>
           {children}
-          <Chatbot />
+          {/* Chatbot is now controlled from page.tsx */}
+          {/* <Chatbot /> */}
           <Toaster />
         </Providers>
       </body>

@@ -20,10 +20,13 @@ import { AdminVerificationPage } from '@/components/agrivision/admin-verificatio
 import { PesticideLogPage } from '@/components/agrivision/pesticide-log-page';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '@/lib/i18n';
+import { Chatbot } from '@/components/agrivision/chatbot';
+
 
 export default function Home() {
   const [activeView, setActiveView] = useState<ViewType>('home');
   const [isAuthDialogOpen, setIsAuthDialogOpen] = useState(false);
+  const [isChatbotOpen, setIsChatbotOpen] = useState(false);
   const { user, loading } = useAuth();
 
   const handleNavigate = (view: ViewType) => {
@@ -58,7 +61,7 @@ export default function Home() {
       case 'registerExpert':
         return user ? <RegisterExpertPage setActiveView={setActiveView} /> : <HomePage setActiveView={handleNavigate} />;
       case 'experts':
-        return <ExpertsPage />;
+        return <ExpertsPage onChatNow={() => setIsChatbotOpen(true)} />;
       case 'carbon':
         return user ? <CarbonFootprintPage setActiveView={setActiveView} /> : <HomePage setActiveView={handleNavigate} />;
       case 'leaderboard':
@@ -87,6 +90,7 @@ export default function Home() {
         </main>
         <Footer />
       </div>
+      <Chatbot isOpen={isChatbotOpen} onOpenChange={setIsChatbotOpen} />
       <AuthDialog open={isAuthDialogOpen} onOpenChange={setIsAuthDialogOpen} onLoginSuccess={handleLoginSuccess} />
     </I18nextProvider>
   );

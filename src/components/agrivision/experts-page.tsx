@@ -10,7 +10,11 @@ import { Button } from "../ui/button";
 import { Star, Mail, Phone, MapPin, User, CheckCircle, MessageSquare, Bot } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
 
-export function ExpertsPage() {
+interface ExpertsPageProps {
+  onChatNow: () => void;
+}
+
+export function ExpertsPage({ onChatNow }: ExpertsPageProps) {
     const firestore = useFirestore();
     const expertsRef = useMemoFirebase(() => firestore ? collection(firestore, 'experts') : null, [firestore]);
     const { data: experts, isLoading } = useCollection<ExpertProfile>(expertsRef);
@@ -60,7 +64,7 @@ export function ExpertsPage() {
                         </div>
                     </CardContent>
                     <CardFooter>
-                        <Button className="w-full" data-ai-expert-chat="true">
+                        <Button className="w-full" onClick={onChatNow}>
                             <MessageSquare className="w-4 h-4 mr-2" />
                             Chat Now
                         </Button>
