@@ -17,13 +17,19 @@ service cloud.firestore {
 
       // Any signed-in user can read crop and scan data for the dashboard/history features
       match /crops/{cropId} {
-        allow read: if isSignedIn();
-        allow write: if isOwner(userId);
+        allow read, write: if isOwner(userId);
       }
       
       match /scans/{scanId} {
-        allow read: if isSignedIn();
-        allow write: if isOwner(userId);
+        allow read, write: if isOwner(userId);
+      }
+
+      match /pesticideLogs/{logId} {
+        allow read, write: if isOwner(userId);
+      }
+      
+      match /pesticideLogs {
+        allow list: if isOwner(userId);
       }
     }
 
