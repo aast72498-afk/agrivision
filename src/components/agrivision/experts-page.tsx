@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { Star, Mail, Phone, MapPin, User, CheckCircle } from "lucide-react";
+import { Star, Mail, Phone, MapPin, User, CheckCircle, MessageSquare, Bot } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
 
 export function ExpertsPage() {
@@ -20,28 +20,69 @@ export function ExpertsPage() {
             <div className="text-center mb-12">
                 <h1 className="text-4xl font-bold tracking-tight">Find an Agricultural Expert</h1>
                 <p className="mt-4 max-w-2xl mx-auto text-lg text-muted-foreground">
-                    Connect with experienced professionals to get advice and improve your farming practices.
+                    Connect with experienced professionals or chat with our AI expert to get advice and improve your farming practices.
                 </p>
             </div>
 
-            {isLoading && (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {[...Array(3)].map((_, i) => <ExpertCardSkeleton key={i} />)}
-                </div>
-            )}
-            
-            {!isLoading && experts && experts.length > 0 && (
-                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {experts.map(expert => (
-                        <ExpertCard key={expert.id} expert={expert} />
-                    ))}
-                </div>
-            )}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {/* AI Expert Card */}
+                <Card className="flex flex-col bg-primary/5 border-2 border-primary/20">
+                    <CardHeader className="flex flex-row items-start gap-4">
+                        <Avatar className="w-16 h-16 border-2 border-primary">
+                            <AvatarFallback className="text-2xl bg-primary text-primary-foreground"><Bot /></AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1">
+                            <CardTitle className="text-xl flex items-center gap-2">
+                                AgriBot AI
+                                <Badge variant="default" className="bg-accent text-accent-foreground">Free</Badge>
+                            </CardTitle>
+                            <CardDescription>AI-Powered Agri-Assistant</CardDescription>
+                            <div className="flex items-center gap-1 mt-2">
+                                <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
+                                <span className="text-sm font-bold">5.0</span>
+                                <span className="text-xs text-muted-foreground">(Always Learning)</span>
+                            </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="flex-grow">
+                        <p className="text-sm text-muted-foreground mb-4">
+                            Your instant, free AI expert for questions on crop health, soil, sustainable practices, and using the AgriVision platform. Available 24/7.
+                        </p>
+                        <div className="space-y-2 text-sm">
+                            <div className="flex items-center gap-2">
+                                <User className="w-4 h-4 text-muted-foreground" />
+                                <span>Infinite Experience</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <MapPin className="w-4 h-4 text-muted-foreground" />
+                                <span>Available Everywhere</span>
+                            </div>
+                        </div>
+                    </CardContent>
+                    <CardFooter>
+                        <Button className="w-full" data-ai-expert-chat="true">
+                            <MessageSquare className="w-4 h-4 mr-2" />
+                            Chat Now
+                        </Button>
+                    </CardFooter>
+                </Card>
+
+                {isLoading && (
+                    <>
+                        <ExpertCardSkeleton />
+                        <ExpertCardSkeleton />
+                    </>
+                )}
+                
+                {!isLoading && experts && experts.map(expert => (
+                    <ExpertCard key={expert.id} expert={expert} />
+                ))}
+            </div>
 
             {!isLoading && (!experts || experts.length === 0) && (
-                <div className="text-center text-muted-foreground py-16">
-                    <h2 className="text-2xl font-semibold">No Experts Found</h2>
-                    <p className="mt-2">Check back later as our community of experts grows.</p>
+                 <div className="col-span-3 text-center text-muted-foreground py-8">
+                    <h2 className="text-xl font-semibold">No Human Experts Found</h2>
+                    <p className="mt-2">Check back later as our community grows, or chat with our AgriBot AI now!</p>
                 </div>
             )}
         </div>
