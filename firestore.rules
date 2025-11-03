@@ -2,115 +2,54 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /**
-     * @description Checks if the request is authenticated.
-     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /**
-     * @description Checks if the authenticated user's UID matches the provided userId.
-     */
     function isOwner(userId) {
       return request.auth.uid == userId;
     }
 
-    /**
-     * @description Checks if the authenticated user's UID matches the provided userId and resource exists.
-     */
-    function isExistingOwner(userId) {
-      return isOwner(userId) && existsAfter(/databases/$(database)/documents/users/$(userId));
-    }
-
-    /**
-     * @description Enforces document ownership for /users/{userId}.
-     * @path /users/{userId}
-     * @allow (get, create, update) if the user is the owner.
-     * @deny (delete)
-     * @principle Enforces document ownership for writes and reads.
-     */
+    // A user can read/write their own user document
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if isSignedIn(); // Allow listing for any signed-in user
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isExistingOwner(userId);
-      allow delete: if false;
+      allow read: if isSignedIn(); // Allow any signed-in user to read any user profile
+      allow write: if isOwner(userId); // Only the owner can write to their profile
 
-      /**
-       * @description A user can read/write their own scan documents.
-       */
-      match /scans/{scanId} {
-        allow read, write: if isOwner(userId);
-      }
-      /**
-       * @description A user can list their own scans.
-       */
-      match /scans {
-        allow list: if isOwner(userId);
+      // Any signed-in user can read crop and scan data for the dashboard/history features
+      match /crops/{cropId} {
+        allow read: if isSignedIn();
+        allow write: if isOwner(userId);
       }
       
-      /**
-       * @description A user can read/write their own crop documents.
-       */
-      match /crops/{cropId} {
-        allow read, write: if isOwner(userId);
-      }
-      /**
-       * @description A user can list their own crops.
-       */
-      match /crops {
-          allow list: if isOwner(userId);
+      match /scans/{scanId} {
+        allow read: if isSignedIn();
+        allow write: if isOwner(userId);
       }
     }
 
-    /**
-     * @description Leaderboard entries are publicly readable.
-     * @path /leaderboard/{leaderboardId}
-     * @allow (get, list) to anyone.
-     * @allow (create, update, delete) to no one.
-     * @principle Public read, no write access.
-     */
-    match /leaderboard/{leaderboardId} {
-      allow get, list: if true;
-      allow create, update, delete: if false;
+    // Leaderboard is public
+    match /leaderboard/{entry} {
+      allow read: if true;
+      allow write: if false;
     }
 
-    /**
-     * @description Expert profiles are publicly readable.
-     * @path /experts/{expertId}
-     * @allow (get, list) to anyone.
-     * @allow (create, update, delete) to no one.
-     * @principle Public read, no write access.
-     */
+    // Expert profiles are public
     match /experts/{expertId} {
-      allow get, list: if true;
-      allow create, update, delete: if false;
+      allow read: if true;
+      allow write: if isOwner(expertId); // Allow experts to update their own profiles
     }
 
-    /**
-     * @description Activity logs can be created by any authenticated user. Read and List are restricted to owners.
-     * @path /activities/{activityId}
-     */
+    // Activities can be created by the owner, and read by any signed-in user
     match /activities/{activityId} {
-        allow read: if isOwner(resource.data.userId);
-        allow create: if isOwner(request.resource.data.userId);
-        allow update, delete: if false; // Updates handled by backend functions
+      allow read: if isSignedIn();
+      allow create: if isOwner(request.resource.data.userId);
+      allow update, delete: if false; // Updates handled by backend
     }
-    match /activities {
-        allow list: if isSignedIn() && request.query.get("userId") == request.auth.uid;
+    
+    // Suggestions can be read by any signed-in user
+    match /suggestions/{suggestionId} {
+        allow read: if isSignedIn();
+        allow write: if false;
     }
-
-      /**
-       * @description Suggestions are publicly readable.
-       * @path /suggestions/{suggestionId}
-       * @allow (get, list) to anyone.
-       * @allow (create, update, delete) to no one.
-       * @principle Public read, no write access.
-       */
-      match /suggestions/{suggestionId} {
-          allow get, list: if true;
-          allow create, update, delete: if false;
-      }
   }
 }
