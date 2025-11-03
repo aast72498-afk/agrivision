@@ -49,7 +49,12 @@ export function DashboardPage() {
 
   const cropDistributionData = useMemo(() => {
     if (!activeCrops || activeCrops.length === 0) {
-      return [];
+      return [
+        { name: 'Wheat', value: 40 },
+        { name: 'Corn', value: 30 },
+        { name: 'Soybean', value: 20 },
+        { name: 'Other', value: 10 },
+      ];
     }
 
     const distributionMap = new Map<string, number>();
@@ -62,6 +67,18 @@ export function DashboardPage() {
       name,
       value,
     }));
+  }, [activeCrops]);
+  
+  const activeCropsData = useMemo(() => {
+    if (activeCrops && activeCrops.length > 0) {
+      return activeCrops;
+    }
+    // Return mock data if firestore is empty
+    return [
+      { id: '1', name: 'Wheat', areaPlanted: 50, plantingDate: new Date('2023-11-15').toISOString(), status: 'Growing' },
+      { id: '2', name: 'Corn', areaPlanted: 75, plantingDate: new Date('2024-05-20').toISOString(), status: 'Planted' },
+      { id: '3', name: 'Soybean', areaPlanted: 40, plantingDate: new Date('2024-06-01').toISOString(), status: 'Planted' },
+    ]
   }, [activeCrops]);
 
   if (isLoading) {
@@ -90,7 +107,7 @@ export function DashboardPage() {
   }
 
   const statCards = [
-    { title: "Irrigation Saved", value: "1.2M L", icon: Droplets, color: "text-blue-500" },
+    { title: "Soil Moisture", value: "45%", icon: Droplets, color: "text-blue-500" },
     { title: "Avg. Temperature", value: "24.5°C", icon: Thermometer, color: "text-orange-500" },
     { title: "Avg. Humidity", value: "68%", icon: Droplets, color: "text-green-500" },
     { title: "Farm Size", value: `${userProfile.farmSize || 0} Acres`, icon: Tractor, color: "text-yellow-600" },
@@ -180,20 +197,14 @@ export function DashboardPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {activeCrops && activeCrops.length > 0 ? activeCrops.map((crop) => (
+              {activeCropsData.map((crop) => (
                 <TableRow key={crop.id}>
                   <TableCell className="font-medium flex items-center gap-2"><Wheat className="w-4 h-4 text-primary" /> {crop.name}</TableCell>
                   <TableCell>{crop.areaPlanted}</TableCell>
                   <TableCell>{new Date(crop.plantingDate).toLocaleDateString()}</TableCell>
                   <TableCell>{crop.status}</TableCell>
                 </TableRow>
-              )) : (
-                <TableRow>
-                    <TableCell colSpan={4} className="text-center text-muted-foreground">
-                        No crops added yet. Go to the "My Crops" page to add your first crop.
-                    </TableCell>
-                </TableRow>
-              )}
+              ))}
             </TableBody>
           </Table>
         </CardContent>
@@ -234,3 +245,5 @@ function DashboardSkeleton() {
         </div>
     );
 }
+
+    
