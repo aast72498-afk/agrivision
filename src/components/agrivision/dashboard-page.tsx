@@ -117,6 +117,7 @@ const DISTRIBUTION_COLORS = [
   '#4CAF50', // Green
   '#8BC34A', // Light Green
   '#CDDC39', // Lime
+  '#FFEB3B', // Yellow
   '#FFC107', // Amber
   '#FF9800', // Orange
   '#795548', // Brown
@@ -303,7 +304,19 @@ export function DashboardPage() {
                                       <Cell key={`cell-${index}`} fill={DISTRIBUTION_COLORS[index % DISTRIBUTION_COLORS.length]} />
                                   ))}
                               </Pie>
-                              <Tooltip formatter={(value, name) => [`${value} acres`, name]} contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
+                              <Tooltip
+                                formatter={(value, name) => [`${value} acres`, name]}
+                                content={({ active, payload }) => {
+                                  if (active && payload && payload.length) {
+                                    return (
+                                      <div className="bg-card border border-border p-2 rounded-md shadow-lg">
+                                        <p className="label">{`${payload[0].name} : ${payload[0].value} acres`}</p>
+                                      </div>
+                                    );
+                                  }
+                                  return null;
+                                }}
+                              />
                           </PieChart>
                       </ResponsiveContainer>
                     ) : (
@@ -438,3 +451,5 @@ function DashboardSkeleton() {
     </div>
   );
 }
+
+    
