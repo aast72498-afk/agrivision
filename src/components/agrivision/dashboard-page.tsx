@@ -39,8 +39,9 @@ import {
   FlaskConical,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
+import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, serverTimestamp, query, where, addDoc } from 'firebase/firestore';
+import { doc, collection, serverTimestamp, query, where, addDoc } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import type { UserProfile, Crop, PesticideInsight, ViewType, CarbonPractice, CalculateCarbonCreditsOutput, ActivityLog } from '@/types';
 import { Skeleton } from '../ui/skeleton';
@@ -123,25 +124,17 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
   const [isLogActivityOpen, setIsLogActivityOpen] = useState(false);
   const { toast } = useToast();
 
-  const userProfileRef = useMemoFirebase(() => {
+  const userProfileQuery = useMemoFirebase(() => {
     if (!user || !firestore) return null;
-    // This is incorrect, it should be a doc ref
-    // return collection(firestore, 'users');
     return doc(firestore, 'users', user.uid);
   }, [user, firestore]);
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileQuery);
 
   const cropsRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return collection(firestore, `users/${user.uid}/crops`);
   }, [user, firestore]);
   
-  // This hook is for a single document, but it's being passed a collection reference. This is incorrect.
-  // const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
-  // Let's create a correct query. We are fetching a single user's profile.
-  const userProfileQuery = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileQuery);
-
-
   const { data: crops, isLoading: areCropsLoading } = useCollection<Crop>(cropsRef);
 
   useEffect(() => {
