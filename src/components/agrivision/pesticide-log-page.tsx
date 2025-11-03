@@ -49,7 +49,7 @@ export function PesticideLogPage() {
 
   const pesticideLogRef = useMemoFirebase(() => user ? collection(firestore, `users/${user.uid}/pesticideLogs`) : null, [user, firestore]);
 
-  const { register, handleSubmit, control, reset, watch, formState: { errors, isSubmitting } } = useForm<PesticideLogFormValues>({
+  const { register, handleSubmit, control, reset, watch, setValue, formState: { errors, isSubmitting } } = useForm<PesticideLogFormValues>({
     resolver: zodResolver(pesticideLogSchema),
   });
 
@@ -176,8 +176,8 @@ export function PesticideLogPage() {
                         <p><span className='font-semibold'>Application:</span> {aiSuggestion.applicationMethod}</p>
                         <div className="flex justify-end pt-2">
                             <Button type="button" size="sm" onClick={() => {
-                                form.setValue('pesticideName', aiSuggestion.alternativeName);
-                                form.setValue('pesticideType', 'Organic');
+                                setValue('pesticideName', aiSuggestion.alternativeName);
+                                setValue('pesticideType', 'Organic');
                                 setAiSuggestion(null);
                             }}>Use this Suggestion</Button>
                         </div>
