@@ -10,12 +10,20 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 
+const ContentPartSchema = z.union([
+  z.object({ text: z.string() }),
+  z.object({ media: z.object({ url: z.string(), contentType: z.string().optional() }) }),
+]);
+
+const MessageSchema = z.object({
+  role: z.enum(['user', 'model']),
+  content: z.array(ContentPartSchema),
+});
+
+
 const AgriChatbotInputSchema = z.object({
-  message: z.string().describe('The user\'s message to the chatbot.'),
-  history: z.array(z.object({
-    role: z.enum(['user', 'model']),
-    content: z.string(),
-  })).describe('The conversation history.'),
+  history: z.array(MessageSchema).describe('The conversation history.'),
+  message: z.array(ContentPartSchema).describe("The user's message, which can include text, images, audio, or video."),
 });
 
 export type AgriChatbotInput = z.infer<typeof AgriChatbotInputSchema>;
@@ -34,21 +42,18 @@ const agriChatbotFlow = ai.defineFlow(
     outputSchema: z.string(),
   },
   async (input) => {
-    const history = input.history.map(msg => ({
-        role: msg.role,
-        content: [{ text: msg.content }]
-    }));
     
     const response = await ai.generate({
       model: 'googleai/gemini-2.5-flash',
       system: `You are AgriBot, a friendly and knowledgeable AI assistant for the AgriVision platform.
 Your purpose is to help farmers, agronomists, and agricultural enthusiasts.
-You can answer questions about crop management, disease diagnosis, soil health, sustainable farming practices, and how to use the AgriVision platform.
+You can answer questions about crop management, disease diagnosis from images, soil health from photos, sustainable farming practices, and how to use the AgriVision platform.
+When analyzing images, be descriptive and clear.
 Be concise, helpful, and always maintain a positive and encouraging tone.
 If you don't know an answer, say so honestly and suggest where the user might find the information.
 The current date is ${new Date().toLocaleDateString()}.`,
-      history: history,
-      prompt: input.message,
+      history: input.history,
+      prompt: { content: input.message },
     });
 
     return response.text;

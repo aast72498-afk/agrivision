@@ -202,3 +202,13 @@ export type SuggestOrganicAlternativeOutput = {
     reasoning: string;
     applicationMethod: string;
 };
+
+
+export type ContentPart = 
+  | { text: string; }
+  | { media: { url: string; contentType?: string } };
+
+export type ChatMessage = {
+  role: 'user' | 'model';
+  content: ContentPart[];
+};
