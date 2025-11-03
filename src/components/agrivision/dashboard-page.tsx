@@ -131,11 +131,7 @@ export function DashboardPage() {
 
   const pesticideApplicationsData = useMemo(() => {
     if (!crops || crops.length === 0) {
-        return [
-            { name: 'Tomato', applications: 12 },
-            { name: 'Wheat', applications: 8 },
-            { name: 'Mango', applications: 6 },
-        ];
+        return [];
     }
     // Create dynamic mock data based on user's crops
     return crops.map(crop => ({
@@ -149,6 +145,8 @@ export function DashboardPage() {
   if (isLoading) {
     return <DashboardSkeleton />;
   }
+
+  const hasCrops = crops && crops.length > 0;
 
   return (
     <div className="bg-muted/30 min-h-screen">
@@ -228,20 +226,26 @@ export function DashboardPage() {
               <CardDescription>Predicted vs actual yield over time</CardDescription>
             </CardHeader>
             <CardContent className="h-[300px] w-full pr-6">
-              <ResponsiveContainer>
-                <AreaChart data={yieldPrediction}>
-                  <defs>
-                    <linearGradient id="colorYield" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <XAxis dataKey="name" stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} />
-                  <YAxis stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} unit="t" />
-                  <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
-                  <Area type="monotone" dataKey="yield" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#colorYield)" />
-                </AreaChart>
-              </ResponsiveContainer>
+              {hasCrops ? (
+                <ResponsiveContainer>
+                  <AreaChart data={yieldPrediction}>
+                    <defs>
+                      <linearGradient id="colorYield" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <XAxis dataKey="name" stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} />
+                    <YAxis stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} unit="t" />
+                    <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
+                    <Area type="monotone" dataKey="yield" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#colorYield)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center text-muted-foreground">
+                  Add a crop to see yield predictions.
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -252,14 +256,20 @@ export function DashboardPage() {
                 <CardDescription>Applications by crop type this month</CardDescription>
               </CardHeader>
               <CardContent className="h-[300px] w-full">
-                <ResponsiveContainer>
-                  <BarChart data={pesticideApplicationsData} margin={{ top: 5, right: 0, left: -20, bottom: 5 }}>
-                    <XAxis dataKey="name" stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} />
-                    <YAxis stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false}/>
-                    <Tooltip cursor={{fill: 'hsl(var(--muted))'}} contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
-                    <Bar dataKey="applications" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} activeBar={<Rectangle fill="hsl(var(--primary))" opacity={0.8} />} />
-                  </BarChart>
-                </ResponsiveContainer>
+                {hasCrops ? (
+                  <ResponsiveContainer>
+                    <BarChart data={pesticideApplicationsData} margin={{ top: 5, right: 0, left: -20, bottom: 5 }}>
+                      <XAxis dataKey="name" stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} />
+                      <YAxis stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false}/>
+                      <Tooltip cursor={{fill: 'hsl(var(--muted))'}} contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
+                      <Bar dataKey="applications" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} activeBar={<Rectangle fill="hsl(var(--primary))" opacity={0.8} />} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex h-full items-center justify-center text-muted-foreground">
+                    No pesticide data without crops.
+                  </div>
+                )}
               </CardContent>
             </Card>
         </div>
@@ -274,7 +284,7 @@ export function DashboardPage() {
                 <CardContent className="h-[300px] w-full flex items-center justify-center">
                     {areCropsLoading ? (
                       <Skeleton className="h-[200px] w-[200px] rounded-full" />
-                    ) : cropDistributionData.length > 0 ? (
+                    ) : hasCrops ? (
                       <ResponsiveContainer>
                           <PieChart>
                               <Pie
@@ -308,7 +318,7 @@ export function DashboardPage() {
                           </PieChart>
                       </ResponsiveContainer>
                     ) : (
-                      <p className="text-muted-foreground">No crop data to display.</p>
+                      <p className="text-muted-foreground text-center">Add a crop to see its distribution.</p>
                     )}
                 </CardContent>
             </Card>
@@ -329,7 +339,7 @@ export function DashboardPage() {
                 <div className="space-y-4">
                   {areCropsLoading ? (
                     [...Array(3)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)
-                  ) : crops && crops.length > 0 ? (
+                  ) : hasCrops ? (
                     crops.map((crop) => (
                       <div key={crop.id} className="flex items-center gap-4 p-3 rounded-lg hover:bg-muted/50">
                           <div className="w-10 h-10 flex items-center justify-center bg-muted rounded-full">
@@ -448,5 +458,3 @@ function DashboardSkeleton() {
     </div>
   );
 }
-
-    
