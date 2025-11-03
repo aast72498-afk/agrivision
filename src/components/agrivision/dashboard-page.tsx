@@ -1,32 +1,132 @@
-"use client"
+'use client';
 
 import { useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { Droplets, Thermometer, Tractor, Wheat, Info } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
-import { useDoc } from "@/firebase/firestore/use-doc";
-import { useCollection } from "@/firebase/firestore/use-collection";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardFooter,
+} from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  BarChart,
+  Bar,
+  Rectangle,
+} from 'recharts';
+import {
+  Droplets,
+  Thermometer,
+  Eye,
+  Leaf,
+  ArrowDown,
+  ArrowUp,
+  RefreshCw,
+  Download,
+  Plus,
+  Scan,
+} from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
+import { useDoc } from '@/firebase/firestore/use-doc';
+import { useCollection } from '@/firebase/firestore/use-collection';
 import { doc, collection } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import type { UserProfile, Crop } from '@/types';
-import { Skeleton } from "../ui/skeleton";
+import { Skeleton } from '../ui/skeleton';
+import { Button } from '../ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import Image from 'next/image';
 
-// Mock data generation functions
-const generateYieldData = (farmSize: number) => {
-  const baseYield = farmSize * 30;
-  return [
-    { name: 'Jan', yield: baseYield * (Math.random() * 0.2 + 0.8) },
-    { name: 'Feb', yield: baseYield * (Math.random() * 0.2 + 0.7) },
-    { name: 'Mar', yield: baseYield * (Math.random() * 0.2 + 1.0) },
-    { name: 'Apr', yield: baseYield * (Math.random() * 0.2 + 0.9) },
-    { name: 'May', yield: baseYield * (Math.random() * 0.2 + 1.1) },
-    { name: 'Jun', yield: baseYield * (Math.random() * 0.2 + 1.05) },
-  ].map(d => ({...d, yield: Math.round(d.yield)}));
+const MOCK_DATA = {
+  stats: [
+    {
+      title: 'Soil Moisture',
+      value: '32%',
+      change: '-2%',
+      changeType: 'decrease' as const,
+      icon: RefreshCw,
+    },
+    {
+      title: 'Temperature',
+      value: '28°C',
+      change: '+1°C',
+      changeType: 'increase' as const,
+      icon: Thermometer,
+    },
+    {
+      title: 'Humidity',
+      value: '65%',
+      change: '+5%',
+      changeType: 'increase' as const,
+      icon: Eye,
+    },
+    {
+      title: 'Predicted Yield',
+      value: '2.4t',
+      change: '+8%',
+      changeType: 'increase' as const,
+      icon: Leaf,
+    },
+  ],
+  yieldPrediction: [
+    { name: 'Jan', yield: 1.9 },
+    { name: 'Feb', yield: 2.0 },
+    { name: 'Mar', yield: 2.2 },
+    { name: 'Apr', yield: 2.3 },
+  ],
+  pesticideApplications: [
+    { name: 'Tomato', applications: 12 },
+    { name: 'Wheat', applications: 8 },
+    { name: 'Mango', applications: 6 },
+  ],
+  cropDistribution: [
+    { name: 'Tomato', value: 40 },
+    { name: 'Wheat', value: 35 },
+    { name: 'Mango', value: 25 },
+  ],
+  activeCrops: [
+    {
+      name: 'Tomato Field A',
+      type: 'Tomato • Flowering',
+      health: 87,
+      lastScan: '2 days ago',
+      icon: '/tomato-icon.png',
+    },
+    {
+      name: 'Wheat Plot B',
+      type: 'Wheat • Vegetative',
+      health: 92,
+      lastScan: '1 week ago',
+      icon: '/wheat-icon.png',
+    },
+    {
+      name: 'Mango Orchard',
+      type: 'Mango • Fruiting',
+      health: 78,
+      lastScan: '3 days ago',
+      icon: '/mango-icon.png',
+    },
+  ],
 };
 
-const COLORS = ['#388E3C', '#AEEA00', '#FBC02D', '#FF7043', '#0288D1', '#673AB7'];
+const DISTRIBUTION_COLORS = ['#388E3C', '#66BB6A', '#AED581'];
 
 export function DashboardPage() {
   const { user, loading: isAuthLoading } = useAuth();
@@ -37,213 +137,282 @@ export function DashboardPage() {
     return doc(firestore, 'users', user.uid);
   }, [user, firestore]);
 
-  const cropsRef = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return collection(firestore, 'users', user.uid, 'crops');
-  }, [user, firestore]);
+  const { data: userProfile, isLoading: isProfileLoading } =
+    useDoc<UserProfile>(userProfileRef);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
-  const { data: activeCrops, isLoading: areCropsLoading } = useCollection<Crop>(cropsRef);
-
-  const isLoading = isAuthLoading || isProfileLoading || areCropsLoading;
-
-  const cropDistributionData = useMemo(() => {
-    if (!activeCrops || activeCrops.length === 0) {
-      return [
-        { name: 'Wheat', value: 40 },
-        { name: 'Corn', value: 30 },
-        { name: 'Soybean', value: 20 },
-        { name: 'Other', value: 10 },
-      ];
-    }
-
-    const distributionMap = new Map<string, number>();
-    activeCrops.forEach(crop => {
-      const currentArea = distributionMap.get(crop.name) || 0;
-      distributionMap.set(crop.name, currentArea + crop.areaPlanted);
-    });
-
-    return Array.from(distributionMap.entries()).map(([name, value]) => ({
-      name,
-      value,
-    }));
-  }, [activeCrops]);
+  const isLoading = isAuthLoading || isProfileLoading;
   
-  const activeCropsData = useMemo(() => {
-    if (activeCrops && activeCrops.length > 0) {
-      return activeCrops;
-    }
-    // Return mock data if firestore is empty
-    return [
-      { id: '1', name: 'Wheat', areaPlanted: 50, plantingDate: new Date('2023-11-15').toISOString(), status: 'Growing' },
-      { id: '2', name: 'Corn', areaPlanted: 75, plantingDate: new Date('2024-05-20').toISOString(), status: 'Planted' },
-      { id: '3', name: 'Soybean', areaPlanted: 40, plantingDate: new Date('2024-06-01').toISOString(), status: 'Planted' },
-    ]
-  }, [activeCrops]);
-
   if (isLoading) {
     return <DashboardSkeleton />;
   }
 
-  if (!userProfile?.farmName) {
-    return (
-        <div className="container mx-auto px-4 py-8 text-center">
-            <Card className="max-w-lg mx-auto">
-                <CardHeader>
-                    <CardTitle>Welcome to Your Dashboard!</CardTitle>
-                    <CardDescription>
-                        Please complete your profile to see personalized insights for your farm.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Info className="h-12 w-12 text-primary mx-auto mb-4" />
-                    <p className="text-muted-foreground mb-6">
-                        Your farm information helps us generate accurate yield predictions, crop distribution analysis, and more.
-                    </p>
-                </CardContent>
-            </Card>
-        </div>
-    );
-  }
-
-  const statCards = [
-    { title: "Soil Moisture", value: "45%", icon: Droplets, color: "text-blue-500" },
-    { title: "Avg. Temperature", value: "24.5°C", icon: Thermometer, color: "text-orange-500" },
-    { title: "Avg. Humidity", value: "68%", icon: Droplets, color: "text-green-500" },
-    { title: "Farm Size", value: `${userProfile.farmSize || 0} Acres`, icon: Tractor, color: "text-yellow-600" },
-  ];
-
-  const yieldData = generateYieldData(userProfile.farmSize || 100);
-
   return (
-    <div className="container mx-auto px-4 py-8 space-y-8">
-      <h1 className="text-3xl font-bold text-gray-800 dark:text-white">Dashboard for {userProfile.farmName}</h1>
-      
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        {statCards.map((card) => (
-          <Card key={card.title}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{card.title}</CardTitle>
-              <card.icon className={`h-5 w-5 ${card.color}`} />
+    <div className="bg-muted/30 min-h-screen">
+      <div className="container mx-auto px-4 py-8 space-y-8">
+        <header className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h1 className="text-3xl font-bold">Dashboard</h1>
+                <p className="text-muted-foreground">
+                Monitor your crops, environment, and farming analytics
+                </p>
+            </div>
+            <div className='flex items-center gap-2'>
+                <Select defaultValue='all-crops'>
+                    <SelectTrigger className="w-[180px] bg-card">
+                        <SelectValue placeholder="Select crops" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all-crops">All Crops</SelectItem>
+                        <SelectItem value="tomato">Tomato</SelectItem>
+                        <SelectItem value="wheat">Wheat</SelectItem>
+                        <SelectItem value="mango">Mango</SelectItem>
+                    </SelectContent>
+                </Select>
+                <Select defaultValue='30-days'>
+                    <SelectTrigger className="w-[180px] bg-card">
+                        <SelectValue placeholder="Select time range" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="7-days">Last 7 Days</SelectItem>
+                        <SelectItem value="30-days">Last 30 Days</SelectItem>
+                        <SelectItem value="90-days">Last 90 Days</SelectItem>
+                    </SelectContent>
+                </Select>
+                <Button>
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add Crop
+                </Button>
+            </div>
+        </header>
+
+        {/* Stat Cards */}
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          {MOCK_DATA.stats.map((stat, index) => (
+            <Card key={index}>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">
+                  {stat.title}
+                </CardTitle>
+                <stat.icon className="h-5 w-5 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stat.value}</div>
+                <p
+                  className={`text-xs flex items-center ${
+                    stat.changeType === 'increase'
+                      ? 'text-green-600'
+                      : 'text-red-600'
+                  }`}
+                >
+                  {stat.changeType === 'increase' ? (
+                    <ArrowUp className="h-3 w-3 mr-1" />
+                  ) : (
+                    <ArrowDown className="h-3 w-3 mr-1" />
+                  )}
+                  {stat.change} vs last week
+                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-5">
+          {/* Yield Prediction */}
+          <Card className="lg:col-span-3">
+            <CardHeader>
+              <CardTitle>Yield Prediction</CardTitle>
+              <CardDescription>Predicted vs actual yield over time</CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{card.value}</div>
+            <CardContent className="h-[300px] w-full pr-6">
+              <ResponsiveContainer>
+                <AreaChart data={MOCK_DATA.yieldPrediction}>
+                  <defs>
+                    <linearGradient id="colorYield" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <XAxis dataKey="name" stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} />
+                  <YAxis stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} unit="t" />
+                  <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
+                  <Area type="monotone" dataKey="yield" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#colorYield)" />
+                </AreaChart>
+              </ResponsiveContainer>
             </CardContent>
           </Card>
+
+          {/* Pesticide Applications */}
+           <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle>Pesticide Applications</CardTitle>
+                <CardDescription>Applications by crop type this month</CardDescription>
+              </CardHeader>
+              <CardContent className="h-[300px] w-full">
+                <ResponsiveContainer>
+                  <BarChart data={MOCK_DATA.pesticideApplications} margin={{ top: 5, right: 0, left: -20, bottom: 5 }}>
+                    <XAxis dataKey="name" stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} />
+                    <YAxis stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false}/>
+                    <Tooltip cursor={{fill: 'hsl(var(--muted))'}} contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
+                    <Bar dataKey="applications" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} activeBar={<Rectangle fill="hsl(var(--primary))" opacity={0.8} />} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-5">
+            {/* Crop Distribution */}
+            <Card className="lg:col-span-2">
+                <CardHeader>
+                    <CardTitle>Crop Distribution</CardTitle>
+                    <CardDescription>Percentage by area</CardDescription>
+                </CardHeader>
+                <CardContent className="h-[300px] w-full flex items-center justify-center">
+                     <ResponsiveContainer>
+                        <PieChart>
+                            <Pie
+                                data={MOCK_DATA.cropDistribution}
+                                dataKey="value"
+                                nameKey="name"
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={60}
+                                outerRadius={80}
+                                paddingAngle={5}
+                            >
+                                {MOCK_DATA.cropDistribution.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={DISTRIBUTION_COLORS[index % DISTRIBUTION_COLORS.length]} />
+                                ))}
+                            </Pie>
+                             <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
+                        </PieChart>
+                    </ResponsiveContainer>
+                </CardContent>
+            </Card>
+
+            {/* Active Crops */}
+            <Card className="lg:col-span-3">
+              <CardHeader className="flex flex-row justify-between items-center">
+                <div>
+                    <CardTitle>Active Crops</CardTitle>
+                    <CardDescription>Monitor crop health and growth stages</CardDescription>
+                </div>
+                <Button variant="outline" size="sm">
+                    <Download className="h-4 w-4 mr-2" />
+                    Export
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {MOCK_DATA.activeCrops.map((crop, index) => (
+                    <div key={index} className="flex items-center gap-4 p-3 rounded-lg hover:bg-muted/50">
+                        <div className="w-10 h-10 flex items-center justify-center bg-muted rounded-full">
+                           <Image src={crop.icon} alt={crop.name} width={24} height={24} />
+                        </div>
+                        <div className="flex-1">
+                            <p className="font-semibold">{crop.name}</p>
+                            <p className="text-sm text-muted-foreground">{crop.type}</p>
+                        </div>
+                        <div className="text-right">
+                           <div className="font-semibold px-2 py-1 bg-green-100 text-green-800 rounded-md text-sm">
+                                Health Score: {crop.health}%
+                           </div>
+                           <p className="text-xs text-muted-foreground mt-1">Last scan: {crop.lastScan}</p>
+                        </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+        </div>
+        
+        {/* Quick Actions */}
+        <Card>
+            <CardHeader>
+                <CardTitle>Quick Actions</CardTitle>
+            </CardHeader>
+            <CardContent className='grid md:grid-cols-3 gap-4'>
+                <Button size="lg">
+                    <Scan className="mr-2"/>
+                    Scan Crop
+                </Button>
+                <Button size="lg" variant="outline">
+                    <Plus className="mr-2"/>
+                    Add Pesticide Entry
+                </Button>
+                <Button size="lg" variant="outline">
+                    <Download className="mr-2"/>
+                    Export CSV
+                </Button>
+            </CardContent>
+        </Card>
+
+      </div>
+    </div>
+  );
+}
+
+function DashboardSkeleton() {
+  return (
+    <div className="container mx-auto px-4 py-8 space-y-8">
+        <header className="flex justify-between items-center">
+            <div>
+                <Skeleton className="h-8 w-48 mb-2" />
+                <Skeleton className="h-4 w-64" />
+            </div>
+            <div className='flex items-center gap-2'>
+                <Skeleton className="h-10 w-[180px]" />
+                <Skeleton className="h-10 w-[180px]" />
+                <Skeleton className="h-10 w-28" />
+            </div>
+        </header>
+
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        {[...Array(4)].map((_, i) => (
+            <Card key={i}>
+                <CardHeader><Skeleton className="h-5 w-24" /></CardHeader>
+                <CardContent><Skeleton className="h-8 w-20" /></CardContent>
+            </Card>
         ))}
       </div>
-
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
-          <CardHeader>
-            <CardTitle>Yield Prediction (Tons)</CardTitle>
-          </CardHeader>
+          <CardHeader><Skeleton className="h-6 w-48" /></CardHeader>
           <CardContent className="h-[300px] w-full">
-            <ResponsiveContainer>
-              <AreaChart data={yieldData}>
-                <defs>
-                  <linearGradient id="colorYield" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="name" stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} />
-                <YAxis stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} />
-                <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
-                <Area type="monotone" dataKey="yield" stroke="hsl(var(--primary))" fillOpacity={1} fill="url(#colorYield)" />
-              </AreaChart>
-            </ResponsiveContainer>
+            <Skeleton className="h-full w-full" />
           </CardContent>
         </Card>
         <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Crop Distribution</CardTitle>
-            <CardDescription>Based on area planted</CardDescription>
-          </CardHeader>
-          <CardContent className="h-[300px] w-full">
-             {cropDistributionData.length > 0 ? (
-                <ResponsiveContainer>
-                  <PieChart>
-                    <Pie data={cropDistributionData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
-                      {cropDistributionData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Legend />
-                    <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex items-center justify-center h-full text-muted-foreground text-center">
-                    <p>No crop data to display.<br/>Add crops in "My Crops" to see distribution.</p>
-                </div>
-              )}
-          </CardContent>
+            <CardHeader><Skeleton className="h-6 w-40" /></CardHeader>
+            <CardContent className="h-[300px] w-full">
+                <Skeleton className="h-full w-full" />
+            </CardContent>
         </Card>
       </div>
-
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Card className="lg:col-span-2">
+            <CardHeader><Skeleton className="h-6 w-40" /></CardHeader>
+            <CardContent className="h-[300px] w-full">
+                <Skeleton className="h-full w-full" />
+            </CardContent>
+        </Card>
+        <Card className="lg:col-span-3">
+            <CardHeader><Skeleton className="h-6 w-32" /></CardHeader>
+            <CardContent className="space-y-4">
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+            </CardContent>
+        </Card>
+      </div>
       <Card>
-        <CardHeader>
-          <CardTitle>Active Crops</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Crop Name</TableHead>
-                <TableHead>Area Planted ({userProfile.unitSystem === 'metric' ? 'Hectares' : 'Acres'})</TableHead>
-                <TableHead>Planting Date</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {activeCropsData.map((crop) => (
-                <TableRow key={crop.id}>
-                  <TableCell className="font-medium flex items-center gap-2"><Wheat className="w-4 h-4 text-primary" /> {crop.name}</TableCell>
-                  <TableCell>{crop.areaPlanted}</TableCell>
-                  <TableCell>{new Date(crop.plantingDate).toLocaleDateString()}</TableCell>
-                  <TableCell>{crop.status}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+        <CardHeader><Skeleton className="h-6 w-32" /></CardHeader>
+        <CardContent className='grid md:grid-cols-3 gap-4'>
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
         </CardContent>
       </Card>
     </div>
   );
 }
-
-
-function DashboardSkeleton() {
-    return (
-        <div className="container mx-auto px-4 py-8 space-y-8">
-            <Skeleton className="h-8 w-64" />
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-                <Card><CardHeader><Skeleton className="h-5 w-24" /></CardHeader><CardContent><Skeleton className="h-8 w-20" /></CardContent></Card>
-                <Card><CardHeader><Skeleton className="h-5 w-24" /></CardHeader><CardContent><Skeleton className="h-8 w-20" /></CardContent></Card>
-                <Card><CardHeader><Skeleton className="h-5 w-24" /></CardHeader><CardContent><Skeleton className="h-8 w-20" /></CardContent></Card>
-                <Card><CardHeader><Skeleton className="h-5 w-24" /></CardHeader><CardContent><Skeleton className="h-8 w-20" /></CardContent></Card>
-            </div>
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
-                <Card className="lg:col-span-3">
-                    <CardHeader><Skeleton className="h-6 w-48" /></CardHeader>
-                    <CardContent className="h-[300px] w-full"><Skeleton className="h-full w-full" /></CardContent>
-                </Card>
-                <Card className="lg:col-span-2">
-                    <CardHeader><Skeleton className="h-6 w-40" /></CardHeader>
-                    <CardContent className="h-[300px] w-full"><Skeleton className="h-full w-full" /></CardContent>
-                </Card>
-            </div>
-            <Card>
-                <CardHeader><Skeleton className="h-6 w-32" /></CardHeader>
-                <CardContent className="space-y-2">
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                    <Skeleton className="h-10 w-full" />
-                </CardContent>
-            </Card>
-        </div>
-    );
-}
-
-    
