@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -47,8 +48,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import Image from 'next/image';
 import { format } from 'date-fns';
 
-const MOCK_DATA = {
-  stats: [
+const stats = [
     {
       title: 'Soil Moisture',
       value: '32%',
@@ -77,19 +77,14 @@ const MOCK_DATA = {
       changeType: 'increase' as const,
       icon: Leaf,
     },
-  ],
-  yieldPrediction: [
+  ];
+
+const yieldPrediction = [
     { name: 'Jan', yield: 1.9 },
     { name: 'Feb', yield: 2.0 },
     { name: 'Mar', yield: 2.2 },
     { name: 'Apr', yield: 2.3 },
-  ],
-  pesticideApplications: [
-    { name: 'Tomato', applications: 12 },
-    { name: 'Wheat', applications: 8 },
-    { name: 'Mango', applications: 6 },
-  ],
-};
+  ];
 
 const DISTRIBUTION_COLORS = [
   '#2E7D32', // Dark Green
@@ -122,7 +117,6 @@ export function DashboardPage() {
   const cropDistributionData = useMemo(() => {
     if (!crops || crops.length === 0) return [];
     
-    // Group by crop name and sum the area
     const areaByCrop = crops.reduce<Record<string, number>>((acc, crop) => {
         acc[crop.name] = (acc[crop.name] || 0) + crop.areaPlanted;
         return acc;
@@ -133,6 +127,21 @@ export function DashboardPage() {
         value,
     }));
 
+  }, [crops]);
+
+  const pesticideApplicationsData = useMemo(() => {
+    if (!crops || crops.length === 0) {
+        return [
+            { name: 'Tomato', applications: 12 },
+            { name: 'Wheat', applications: 8 },
+            { name: 'Mango', applications: 6 },
+        ];
+    }
+    // Create dynamic mock data based on user's crops
+    return crops.map(crop => ({
+        name: crop.name,
+        applications: Math.floor(Math.random() * (crop.areaPlanted / 2)) + 1, // pseudo-random applications
+    }));
   }, [crops]);
 
   const isLoading = isAuthLoading || isProfileLoading || areCropsLoading;
@@ -182,7 +191,7 @@ export function DashboardPage() {
 
         {/* Stat Cards */}
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {MOCK_DATA.stats.map((stat, index) => (
+          {stats.map((stat, index) => (
             <Card key={index}>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">
@@ -220,7 +229,7 @@ export function DashboardPage() {
             </CardHeader>
             <CardContent className="h-[300px] w-full pr-6">
               <ResponsiveContainer>
-                <AreaChart data={MOCK_DATA.yieldPrediction}>
+                <AreaChart data={yieldPrediction}>
                   <defs>
                     <linearGradient id="colorYield" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
@@ -244,7 +253,7 @@ export function DashboardPage() {
               </CardHeader>
               <CardContent className="h-[300px] w-full">
                 <ResponsiveContainer>
-                  <BarChart data={MOCK_DATA.pesticideApplications} margin={{ top: 5, right: 0, left: -20, bottom: 5 }}>
+                  <BarChart data={pesticideApplicationsData} margin={{ top: 5, right: 0, left: -20, bottom: 5 }}>
                     <XAxis dataKey="name" stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} />
                     <YAxis stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false}/>
                     <Tooltip cursor={{fill: 'hsl(var(--muted))'}} contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
@@ -284,7 +293,7 @@ export function DashboardPage() {
                                   ))}
                               </Pie>
                               <Tooltip
-                                formatter={(value) => [`${value} acres`, 'Area']}
+                                formatter={(value, name) => [`${value} acres`, name]}
                                 content={({ active, payload }) => {
                                   if (active && payload && payload.length) {
                                     return (
@@ -439,3 +448,5 @@ function DashboardSkeleton() {
     </div>
   );
 }
+
+    
