@@ -37,6 +37,10 @@ import {
   Scan,
   Wheat,
   FlaskConical,
+  Award,
+  CheckCircle,
+  Sparkles,
+  TestTube,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useDoc } from '@/firebase/firestore/use-doc';
@@ -134,6 +138,8 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
   const [pesticideData, setPesticideData] = useState<{ insights: PesticideInsight[]; overallAdvice: string } | null>(null);
   const [isPesticideDataLoading, setIsPesticideDataLoading] = useState(false);
   const [isLogActivityOpen, setIsLogActivityOpen] = useState(false);
+  const [analysisResult, setAnalysisResult] = useState<CalculateCarbonCreditsOutput | null>(null);
+  const [isResultOpen, setIsResultOpen] = useState(false);
   const { toast } = useToast();
 
   const userProfileQuery = useMemoFirebase(() => {
@@ -484,7 +490,57 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
         </Card>
 
       </div>
-      <LogActivityDialog open={isLogActivityOpen} onOpenChange={setIsLogActivityOpen} />
+      <LogActivityDialog 
+        open={isLogActivityOpen} 
+        onOpenChange={setIsLogActivityOpen}
+        onActivityLogged={(result) => {
+            setAnalysisResult(result);
+            setIsResultOpen(true);
+        }}
+      />
+      {analysisResult && (
+        <AlertDialog open={isResultOpen} onOpenChange={setIsResultOpen}>
+          <AlertDialogContent className="max-w-lg">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2 text-2xl">
+                <CheckCircle className="text-green-500"/> 
+                Activity Verified!
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {analysisResult.verificationDetails}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="py-4 space-y-4 text-sm max-h-[60vh] overflow-y-auto pr-2">
+                <div className="flex justify-between items-center bg-primary/10 p-3 rounded-lg">
+                    <span className="font-semibold text-primary flex items-center gap-2"><Award /> Carbon Credits Earned</span>
+                    <span className="font-bold text-lg text-primary">{analysisResult.estimatedCO2SavedKg.toFixed(2)} kg CO₂e</span>
+                </div>
+                 <div>
+                    <h4 className="font-semibold mb-1 flex items-center gap-2"><Sparkles className="w-4 h-4 text-accent" /> AI-Powered General Advice</h4>
+                    <p className="text-muted-foreground bg-muted p-3 rounded-md">{analysisResult.reductionAdvice}</p>
+                 </div>
+                 <div>
+                    <h4 className="font-semibold mb-1 flex items-center gap-2"><TestTube className="w-4 h-4 text-blue-500"/> Pesticide Analysis</h4>
+                    <p className="text-muted-foreground bg-muted p-3 rounded-md">{analysisResult.pesticideAnalysis}</p>
+                 </div>
+                  <div>
+                    <h4 className="font-semibold mb-1 flex items-center gap-2"><Leaf className="w-4 h-4 text-green-500"/> Proper Use Advice</h4>
+                    <p className="text-muted-foreground bg-muted p-3 rounded-md">{analysisResult.properUseAdvice}</p>
+                 </div>
+                 <div>
+                    <h4 className="font-semibold mb-1">Climate Impact Analysis</h4>
+                    <p className="text-muted-foreground">{analysisResult.climateImpactAnalysis}</p>
+                 </div>
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogAction onClick={() => {
+                setIsResultOpen(false);
+                setAnalysisResult(null);
+              }}>Close</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }
@@ -565,7 +621,7 @@ const activitySchema = z.object({
 type ActivityFormValues = z.infer<typeof activitySchema>;
 
 
-function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange: (open: boolean) => void }) {
+function LogActivityDialog({ open, onOpenChange, onActivityLogged }: { open: boolean, onOpenChange: (open: boolean) => void, onActivityLogged: (result: CalculateCarbonCreditsOutput) => void }) {
     const { toast } = useToast();
     const { user } = useAuth();
     const firestore = useFirestore();
@@ -643,6 +699,8 @@ function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange
                 title: 'Activity Logged!',
                 description: `You've earned ${aiResult.estimatedCO2SavedKg.toFixed(2)} credits.`,
             });
+            
+            onActivityLogged(aiResult);
 
             reset();
             onOpenChange(false);
