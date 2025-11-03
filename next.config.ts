@@ -30,6 +30,15 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  serverActions: {
+    bodySizeLimit: '4.5mb',
+    // Increase the timeout to 90 seconds to allow for slower AI model responses.
+    serverActions: {
+      bodySizeLimit: '4.5mb',
+      // Increase the timeout to 90 seconds to allow for slower AI model responses.
+      maxDuration: 90,
+    },
+  },
 };
 
 export default nextConfig;
