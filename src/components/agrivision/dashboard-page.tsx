@@ -43,11 +43,9 @@ import {
   TestTube,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { useDoc } from '@/firebase/firestore/use-doc';
-import { useCollection } from '@/firebase/firestore/use-collection';
+import { useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { doc, collection, serverTimestamp, query, where, addDoc } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
-import type { UserProfile, Crop, PesticideInsight, ViewType, CarbonPractice, CalculateCarbonCreditsOutput, ActivityLog } from '@/types';
+import type { UserProfile, Crop, PesticideInsight, ViewType, CarbonPractice, CalculateCarbonCreditsOutput, ActivityLog, PesticideLog } from '@/types';
 import { Skeleton } from '../ui/skeleton';
 import { Button } from '../ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -152,29 +150,55 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
     if (!user || !firestore) return null;
     return collection(firestore, `users/${user.uid}/crops`);
   }, [user, firestore]);
-  
   const { data: crops, isLoading: areCropsLoading } = useCollection<Crop>(cropsRef);
 
+  const pesticideLogsRef = useMemoFirebase(() => {
+      if (!user || !firestore) return null;
+      return collection(firestore, `users/${user.uid}/pesticideLogs`);
+  }, [user, firestore]);
+  const { data: pesticideLogs, isLoading: arePesticideLogsLoading } = useCollection<PesticideLog>(pesticideLogsRef);
+
   useEffect(() => {
-    if (crops && crops.length > 0) {
-      const fetchPesticideData = async () => {
-        setIsPesticideDataLoading(true);
-        try {
-          const cropNames = crops.map(c => c.name);
-          const result = await getPesticideInsights({ cropNames });
-          setPesticideData(result);
-        } catch (error) {
-          console.error("Failed to fetch pesticide insights:", error);
-          setPesticideData(null);
-        } finally {
-          setIsPesticideDataLoading(false);
+    if (pesticideLogs) {
+        const fetchPesticideData = async () => {
+            setIsPesticideDataLoading(true);
+            try {
+                // Aggregate data from pesticideLogs
+                const insightsMap = new Map<string, { organic: number, chemical: number }>();
+                pesticideLogs.forEach(log => {
+                    const entry = insightsMap.get(log.cropName) ?? { organic: 0, chemical: 0 };
+                    if (log.pesticideType === 'Organic') {
+                        entry.organic += 1;
+                    } else {
+                        entry.chemical += 1;
+                    }
+                    insightsMap.set(log.cropName, entry);
+                });
+
+                const insights: PesticideInsight[] = Array.from(insightsMap.entries()).map(([cropName, counts]) => ({
+                    cropName,
+                    ...counts,
+                }));
+                
+                // Get AI advice based on the aggregated data
+                 const result = await getPesticideInsights({ cropNames: Array.from(insightsMap.keys()) });
+
+                setPesticideData({ insights, overallAdvice: result.overallAdvice });
+            } catch (error) {
+                console.error("Failed to fetch pesticide insights:", error);
+                setPesticideData(null);
+            } finally {
+                setIsPesticideDataLoading(false);
+            }
+        };
+
+        if (pesticideLogs.length > 0) {
+            fetchPesticideData();
+        } else {
+            setPesticideData(null);
         }
-      };
-      fetchPesticideData();
-    } else {
-      setPesticideData(null);
     }
-  }, [crops]);
+  }, [pesticideLogs]);
 
   const cropDistributionData = useMemo(() => {
     if (!crops || crops.length === 0) return [];
@@ -228,13 +252,14 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
   };
 
 
-  const isLoading = isAuthLoading || isProfileLoading || areCropsLoading;
+  const isLoading = isAuthLoading || isProfileLoading || areCropsLoading || arePesticideLogsLoading;
   
   if (isLoading) {
     return <DashboardSkeleton />;
   }
 
   const hasCrops = crops && crops.length > 0;
+  const hasPesticideData = pesticideData && pesticideData.insights.length > 0;
 
   return (
     <div className="bg-muted/30 min-h-screen">
@@ -444,7 +469,7 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
                 <div className="flex h-full items-center justify-center text-muted-foreground">
                     <p>Loading AI-powered insights...</p>
                 </div>
-            ) : hasCrops && pesticideData ? (
+            ) : hasPesticideData ? (
                 <ResponsiveContainer>
                 <BarChart data={pesticideData.insights} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
                     <XAxis dataKey="cropName" stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} />
@@ -457,7 +482,7 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
                 </ResponsiveContainer>
             ) : (
                 <div className="flex h-full items-center justify-center text-muted-foreground">
-                No pesticide data available. Add crops to see insights.
+                <p>No pesticide data available. Log an application to see insights.</p>
                 </div>
             )}
             </CardContent>
@@ -478,9 +503,9 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
                     <Scan className="mr-2"/>
                     Scan Crop
                 </Button>
-                <Button size="lg" variant="outline" onClick={() => setIsLogActivityOpen(true)}>
+                <Button size="lg" variant="outline" onClick={() => setActiveView('pesticide')}>
                     <Plus className="mr-2"/>
-                    Add Activity Log
+                    Log Pesticide Use
                 </Button>
                 <Button size="lg" variant="outline" onClick={handleExportCSV}>
                     <Download className="mr-2"/>
@@ -490,57 +515,6 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
         </Card>
 
       </div>
-      <LogActivityDialog 
-        open={isLogActivityOpen} 
-        onOpenChange={setIsLogActivityOpen}
-        onActivityLogged={(result) => {
-            setAnalysisResult(result);
-            setIsResultOpen(true);
-        }}
-      />
-      {analysisResult && (
-        <AlertDialog open={isResultOpen} onOpenChange={setIsResultOpen}>
-          <AlertDialogContent className="max-w-lg">
-            <AlertDialogHeader>
-              <AlertDialogTitle className="flex items-center gap-2 text-2xl">
-                <CheckCircle className="text-green-500"/> 
-                Activity Verified!
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                {analysisResult.verificationDetails}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <div className="py-4 space-y-4 text-sm max-h-[60vh] overflow-y-auto pr-2">
-                <div className="flex justify-between items-center bg-primary/10 p-3 rounded-lg">
-                    <span className="font-semibold text-primary flex items-center gap-2"><Award /> Carbon Credits Earned</span>
-                    <span className="font-bold text-lg text-primary">{analysisResult.estimatedCO2SavedKg.toFixed(2)} kg CO₂e</span>
-                </div>
-                 <div>
-                    <h4 className="font-semibold mb-1 flex items-center gap-2"><Sparkles className="w-4 h-4 text-accent" /> AI-Powered General Advice</h4>
-                    <p className="text-muted-foreground bg-muted p-3 rounded-md">{analysisResult.reductionAdvice}</p>
-                 </div>
-                 <div>
-                    <h4 className="font-semibold mb-1 flex items-center gap-2"><TestTube className="w-4 h-4 text-blue-500"/> Pesticide Analysis</h4>
-                    <p className="text-muted-foreground bg-muted p-3 rounded-md">{analysisResult.pesticideAnalysis}</p>
-                 </div>
-                  <div>
-                    <h4 className="font-semibold mb-1 flex items-center gap-2"><Leaf className="w-4 h-4 text-green-500"/> Proper Use Advice</h4>
-                    <p className="text-muted-foreground bg-muted p-3 rounded-md">{analysisResult.properUseAdvice}</p>
-                 </div>
-                 <div>
-                    <h4 className="font-semibold mb-1">Climate Impact Analysis</h4>
-                    <p className="text-muted-foreground">{analysisResult.climateImpactAnalysis}</p>
-                 </div>
-            </div>
-            <AlertDialogFooter>
-              <AlertDialogAction onClick={() => {
-                setIsResultOpen(false);
-                setAnalysisResult(null);
-              }}>Close</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
     </div>
   );
 }
@@ -603,260 +577,3 @@ function DashboardSkeleton() {
     </div>
   );
 }
-
-
-// New Dialog Component for Logging Activity
-const fileRefinement = (value: any) => value instanceof FileList && value.length > 0;
-
-const activitySchema = z.object({
-  activityType: z.string().min(1, 'Please select a practice.'),
-  area: z.coerce.number().optional(),
-  pesticideUsed: z.string().optional(),
-  pesticideAmount: z.coerce.number().optional(),
-  notes: z.string().optional(),
-  activityPhoto: z.any().optional(),
-  cropPhoto: z.any().optional(),
-  pesticidePhoto: z.any().optional(),
-});
-type ActivityFormValues = z.infer<typeof activitySchema>;
-
-
-function LogActivityDialog({ open, onOpenChange, onActivityLogged }: { open: boolean, onOpenChange: (open: boolean) => void, onActivityLogged: (result: CalculateCarbonCreditsOutput) => void }) {
-    const { toast } = useToast();
-    const { user } = useAuth();
-    const firestore = useFirestore();
-    const practices: CarbonPractice[] = practicesData.practices;
-    
-    const [activityData, setActivityData] = useState<ActivityFormValues | null>(null);
-    const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-
-    const formMethods = useForm<ActivityFormValues>({
-        resolver: zodResolver(activitySchema),
-    });
-
-    const { handleSubmit, control, reset, formState: { isSubmitting } } = formMethods;
-
-    const getFileAsDataUri = (fileList: FileList | undefined): Promise<string> => {
-        return new Promise((resolve, reject) => {
-            if (!fileList || fileList.length === 0) {
-                resolve('');
-                return;
-            }
-            const file = fileList[0];
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result as string);
-            reader.onerror = reject;
-            reader.readAsDataURL(file);
-        });
-    };
-    
-    const handleFormSubmit = (data: ActivityFormValues) => {
-        setActivityData(data);
-        setIsConfirmOpen(true);
-    };
-
-    const handleConfirmSubmit = async () => {
-        if (!activityData || !user || !firestore) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not submit the form. Data was missing.' });
-            return;
-        }
-
-        try {
-            const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
-                getFileAsDataUri(activityData.activityPhoto),
-                getFileAsDataUri(activityData.cropPhoto),
-                getFileAsDataUri(activityData.pesticidePhoto),
-            ]);
-
-            const aiResult = await calculateCarbonCredits({
-                userId: user.uid,
-                activityType: activityData.activityType,
-                area: activityData.area,
-                pesticideUsed: activityData.pesticideUsed,
-                pesticideAmount: activityData.pesticideAmount,
-                notes: activityData.notes,
-                activityPhotoUrl,
-                cropPhotoUrl,
-                pesticidePhotoUrl,
-            });
-            
-            await addDoc(collection(firestore, 'activities'), {
-                userId: user.uid,
-                activityType: activityData.activityType,
-                area: activityData.area || null,
-                pesticideUsed: activityData.pesticideUsed || null,
-                pesticideAmount: activityData.pesticideAmount || null,
-                notes: activityData.notes || null,
-                photoUrls: [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl].filter(Boolean),
-                status: 'Approved',
-                createdAt: serverTimestamp(),
-                calculatedCredits: aiResult.estimatedCO2SavedKg,
-                advice: aiResult.reductionAdvice,
-                climateImpactAnalysis: aiResult.climateImpactAnalysis,
-            });
-
-            toast({
-                title: 'Activity Logged!',
-                description: `You've earned ${aiResult.estimatedCO2SavedKg.toFixed(2)} credits.`,
-            });
-            
-            onActivityLogged(aiResult);
-
-            reset();
-            onOpenChange(false);
-            setActivityData(null); 
-            setIsConfirmOpen(false);
-
-        } catch (error) {
-            console.error("Error logging activity:", error);
-            toast({
-                variant: "destructive",
-                title: "Submission Failed",
-                description: "Could not process your activity. Please try again.",
-            });
-        }
-    };
-    
-    const handleMainDialogChange = (isOpen: boolean) => {
-        if (!isOpen) {
-            // Reset everything when main dialog closes
-            setActivityData(null);
-            setIsConfirmOpen(false);
-        }
-        onOpenChange(isOpen);
-    };
-
-    return (
-        <>
-            <Dialog open={open} onOpenChange={handleMainDialogChange}>
-                <DialogContent className="sm:max-w-[425px]">
-                    <DialogHeader>
-                        <DialogTitle>Log a New Activity</DialogTitle>
-                        <DialogDescription>
-                            Log a climate-smart activity like pesticide application to earn carbon credits.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <FormProvider {...formMethods}>
-                        <form onSubmit={handleSubmit(handleFormSubmit)}>
-                            <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto pr-3">
-                               <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
-                            </div>
-                            <DialogFooter>
-                                <Button type="submit" disabled={isSubmitting} className="w-full">
-                                    {isSubmitting ? 'Processing...' : 'Log Activity'}
-                                </Button>
-                            </DialogFooter>
-                        </form>
-                    </FormProvider>
-                </DialogContent>
-            </Dialog>
-
-            <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                    <AlertDialogTitle>Confirm Activity</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        Are you sure you want to add this activity to your carbon footprint? This will be submitted for credit calculation.
-                    </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                    <AlertDialogCancel onClick={() => setActivityData(null)}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleConfirmSubmit}>
-                        Yes, Log Activity
-                    </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </>
-    );
-}
-
-const ActivityFormFields = ({ control, isSubmitting, practices }: { control: any, isSubmitting: boolean, practices: CarbonPractice[] }) => {
-    const {formState: { errors }, register} = useFormContext();
-    return (
-        <>
-            <div className="space-y-2">
-                <Label htmlFor="activityType">Climate-Smart Practice</Label>
-                <Controller
-                    name="activityType"
-                    control={control}
-                    render={({ field }) => (
-                        <Select onValueChange={field.onChange} value={field.value} disabled={isSubmitting}>
-                            <SelectTrigger id="activityType">
-                                <SelectValue placeholder="Select a practice" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {practices.map(p => <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                    )}
-                />
-                {errors.activityType && <p className="text-sm text-destructive">{errors.activityType.message?.toString()}</p>}
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                    <Label htmlFor="area">Area (Acres)</Label>
-                    <Input id="area" type="number" placeholder="e.g., 10" {...register('area')} disabled={isSubmitting} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="pesticideAmount">Pesticide Amount (L)</Label>
-                    <Input id="pesticideAmount" type="number" placeholder="e.g., 2.5" {...register('pesticideAmount')} disabled={isSubmitting} />
-                </div>
-            </div>
-
-            <div className="space-y-2">
-                <Label htmlFor="pesticideUsed">Pesticide Used (optional)</Label>
-                <Input id="pesticideUsed" placeholder="e.g., Neem Oil" {...register('pesticideUsed')} disabled={isSubmitting} />
-            </div>
-
-            <div className="space-y-2">
-                <Label htmlFor="notes">Notes (optional)</Label>
-                <Textarea id="notes" placeholder="Add any relevant notes about the activity..." {...register('notes')} disabled={isSubmitting} />
-            </div>
-            
-            <FileUploadField name="activityPhoto" label="Activity Photo (optional)" control={control} disabled={isSubmitting} />
-            <FileUploadField name="cropPhoto" label="Crop Photo (optional)" control={control} disabled={isSubmitting} />
-            <FileUploadField name="pesticidePhoto" label="Pesticide/Receipt Photo (optional)" control={control} disabled={isSubmitting} />
-        </>
-    )
-};
-
-
-const FileUploadField = ({ name, label, control, disabled }: { name: string, label: string, control: any, disabled: boolean }) => {
-  const { formState: { errors }, register } = useFormContext();
-  const [fileName, setFileName] = useState('');
-
-  return (
-    <div className="space-y-2">
-        <Label>{label}</Label>
-        <div className="flex items-center gap-2">
-             <Controller
-                name={name}
-                control={control}
-                render={({ field }) => (
-                    <Input
-                        id={name}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                            field.onChange(e.target.files);
-                            setFileName(e.target.files?.[0]?.name || '');
-                        }}
-                        disabled={disabled}
-                    />
-                )}
-            />
-            <Button asChild variant="outline" size="sm" disabled={disabled}>
-                <label htmlFor={name} className="cursor-pointer">
-                    <Upload className="w-4 h-4 mr-2" />
-                    Choose File
-                </label>
-            </Button>
-            {fileName && <span className="text-sm text-muted-foreground truncate">{fileName}</span>}
-        </div>
-        {errors[name] && <p className="text-sm text-destructive">{errors[name]?.message?.toString()}</p>}
-    </div>
-  );
-};

@@ -96,6 +96,19 @@ export type ActivityLog = {
     climateImpactAnalysis?: string;
 };
 
+export type PesticideLog = {
+    id: string;
+    userId: string;
+    cropId: string;
+    cropName: string;
+    pesticideName: string;
+    pesticideType: 'Organic' | 'Inorganic';
+    amount: number;
+    unit: string;
+    applicationDate: Timestamp;
+    notes?: string;
+};
+
 export type Suggestion = {
     id: string;
     userId: string;
@@ -123,7 +136,7 @@ export type CarbonPractice = {
     unit: string;
 };
 
-export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts' | 'carbon' | 'leaderboard' | 'admin';
+export type ViewType = 'home' | 'dashboard' | 'scan' | 'profile' | 'weather' | 'crops' | 'registerExpert' | 'experts' | 'carbon' | 'leaderboard' | 'admin' | 'pesticide';
 
 export interface AuthContextType {
   user: User | null;
@@ -182,4 +195,10 @@ export type PesticideInsight = {
 export type GetPesticideInsightsOutput = {
     insights: PesticideInsight[];
     overallAdvice: string;
+};
+
+export type SuggestOrganicAlternativeOutput = {
+    alternativeName: string;
+    reasoning: string;
+    applicationMethod: string;
 };

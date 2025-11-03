@@ -1,3 +1,4 @@
+
 import { config } from 'dotenv';
 config();
 
@@ -9,3 +10,4 @@ import '@/ai/flows/get-climate-disease-risk.ts';
 import '@/ai/flows/agri-chatbot.ts';
 import '@/ai/flows/calculate-carbon-credits.ts';
 import '@/ai/flows/get-pesticide-insights.ts';
+import '@/ai/flows/suggest-organic-alternative.ts';
