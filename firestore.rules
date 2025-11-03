@@ -44,10 +44,10 @@ service cloud.firestore {
         allow read, write: if isOwner(userId);
       }
       /**
-       * @description Any signed-in user can list scans (temporary for development).
+       * @description A user can list their own scans.
        */
       match /scans {
-        allow list: if isSignedIn();
+        allow list: if isOwner(userId);
       }
       
       /**
@@ -57,10 +57,10 @@ service cloud.firestore {
         allow read, write: if isOwner(userId);
       }
       /**
-       * @description Any signed-in user can list crops (temporary for development).
+       * @description A user can list their own crops.
        */
       match /crops {
-          allow list: if isSignedIn();
+          allow list: if isOwner(userId);
       }
     }
 
