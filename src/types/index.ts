@@ -172,3 +172,14 @@ export type ClimateDiseaseRiskOutput = {
     heatmapZones: HeatmapZone[];
     highRiskDiseases: DiseaseRisk[];
 };
+
+export type PesticideInsight = {
+    cropName: string;
+    organic: number;
+    chemical: number;
+};
+
+export type GetPesticideInsightsOutput = {
+    insights: PesticideInsight[];
+    overallAdvice: string;
+};

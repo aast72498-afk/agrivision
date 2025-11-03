@@ -8,5 +8,4 @@ import '@/ai/flows/fetch-agri-news-and-weather.ts';
 import '@/ai/flows/get-climate-disease-risk.ts';
 import '@/ai/flows/agri-chatbot.ts';
 import '@/ai/flows/calculate-carbon-credits.ts';
-
-    
+import '@/ai/flows/get-pesticide-insights.ts';

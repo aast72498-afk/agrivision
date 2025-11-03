@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -21,7 +21,7 @@ import {
   Cell,
   BarChart,
   Bar,
-  Rectangle,
+  Legend,
 } from 'recharts';
 import {
   Droplets,
@@ -35,18 +35,20 @@ import {
   Plus,
   Scan,
   Wheat,
+  FlaskConical,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { doc, collection } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
-import type { UserProfile, Crop } from '@/types';
+import type { UserProfile, Crop, PesticideInsight } from '@/types';
 import { Skeleton } from '../ui/skeleton';
 import { Button } from '../ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import Image from 'next/image';
 import { format } from 'date-fns';
+import { getPesticideInsights } from '@/ai/flows/get-pesticide-insights';
 
 const stats = [
     {
@@ -100,6 +102,8 @@ const DISTRIBUTION_COLORS = [
 export function DashboardPage() {
   const { user, loading: isAuthLoading } = useAuth();
   const firestore = useFirestore();
+  const [pesticideData, setPesticideData] = useState<{ insights: PesticideInsight[]; overallAdvice: string } | null>(null);
+  const [isPesticideDataLoading, setIsPesticideDataLoading] = useState(false);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
@@ -114,6 +118,27 @@ export function DashboardPage() {
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
   const { data: crops, isLoading: areCropsLoading } = useCollection<Crop>(cropsRef);
 
+  useEffect(() => {
+    if (crops && crops.length > 0) {
+      const fetchPesticideData = async () => {
+        setIsPesticideDataLoading(true);
+        try {
+          const cropNames = crops.map(c => c.name);
+          const result = await getPesticideInsights({ cropNames });
+          setPesticideData(result);
+        } catch (error) {
+          console.error("Failed to fetch pesticide insights:", error);
+          setPesticideData(null);
+        } finally {
+          setIsPesticideDataLoading(false);
+        }
+      };
+      fetchPesticideData();
+    } else {
+      setPesticideData(null);
+    }
+  }, [crops]);
+
   const cropDistributionData = useMemo(() => {
     if (!crops || crops.length === 0) return [];
     
@@ -127,17 +152,6 @@ export function DashboardPage() {
         value,
     }));
 
-  }, [crops]);
-
-  const pesticideApplicationsData = useMemo(() => {
-    if (!crops || crops.length === 0) {
-        return [];
-    }
-    // Create dynamic mock data based on user's crops
-    return crops.map(crop => ({
-        name: crop.name,
-        applications: Math.floor(Math.random() * (crop.areaPlanted / 2)) + 1, // pseudo-random applications
-    }));
   }, [crops]);
 
   const isLoading = isAuthLoading || isProfileLoading || areCropsLoading;
@@ -218,9 +232,9 @@ export function DashboardPage() {
           ))}
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-5">
+        <div className="grid gap-6 lg:grid-cols-2">
           {/* Yield Prediction */}
-          <Card className="lg:col-span-3">
+          <Card>
             <CardHeader>
               <CardTitle>Yield Prediction</CardTitle>
               <CardDescription>Predicted vs actual yield over time</CardDescription>
@@ -249,29 +263,19 @@ export function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Pesticide Applications */}
-           <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle>Pesticide Applications</CardTitle>
-                <CardDescription>Applications by crop type this month</CardDescription>
-              </CardHeader>
-              <CardContent className="h-[300px] w-full">
-                {hasCrops ? (
-                  <ResponsiveContainer>
-                    <BarChart data={pesticideApplicationsData} margin={{ top: 5, right: 0, left: -20, bottom: 5 }}>
-                      <XAxis dataKey="name" stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} />
-                      <YAxis stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false}/>
-                      <Tooltip cursor={{fill: 'hsl(var(--muted))'}} contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
-                      <Bar dataKey="applications" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} activeBar={<Rectangle fill="hsl(var(--primary))" opacity={0.8} />} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="flex h-full items-center justify-center text-muted-foreground">
-                    No pesticide data without crops.
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+          {/* Pesticide Insights */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Pesticide Usage Insights</CardTitle>
+              <CardDescription>AI-powered advice to optimize your strategy</CardDescription>
+            </CardHeader>
+            <CardContent className="h-[300px] w-full flex items-center justify-center">
+                {isPesticideDataLoading ? <Skeleton className="h-24 w-full" /> : 
+                  pesticideData ? <p className="text-sm text-muted-foreground">{pesticideData.overallAdvice}</p> :
+                  <p className="text-muted-foreground">Add a crop to get pesticide advice.</p>
+                }
+            </CardContent>
+          </Card>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-5">
@@ -367,6 +371,34 @@ export function DashboardPage() {
               </CardContent>
             </Card>
         </div>
+
+        {/* Pesticide Applications */}
+        <Card>
+            <CardHeader>
+            <CardTitle>Pesticide Applications</CardTitle>
+            <CardDescription>Breakdown by crop and type this month</CardDescription>
+            </CardHeader>
+            <CardContent className="h-[350px] w-full">
+            {isPesticideDataLoading ? (
+                <Skeleton className="h-full w-full" />
+            ) : hasCrops && pesticideData ? (
+                <ResponsiveContainer>
+                <BarChart data={pesticideData.insights} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
+                    <XAxis dataKey="cropName" stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false} />
+                    <YAxis stroke="hsl(var(--foreground))" opacity={0.8} fontSize={12} axisLine={false} tickLine={false}/>
+                    <Tooltip cursor={{fill: 'hsl(var(--muted))'}} contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
+                    <Legend />
+                    <Bar dataKey="organic" stackId="a" fill="hsl(var(--chart-1))" name="Organic" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="chemical" stackId="a" fill="hsl(var(--chart-2))" name="Chemical" radius={[4, 4, 0, 0]} />
+                </BarChart>
+                </ResponsiveContainer>
+            ) : (
+                <div className="flex h-full items-center justify-center text-muted-foreground">
+                No pesticide data available. Add crops to see insights.
+                </div>
+            )}
+            </CardContent>
+        </Card>
         
         {/* Quick Actions */}
         <Card>
@@ -417,14 +449,14 @@ function DashboardSkeleton() {
             </Card>
         ))}
       </div>
-      <div className="grid gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
           <CardHeader><Skeleton className="h-6 w-48" /></CardHeader>
           <CardContent className="h-[300px] w-full">
             <Skeleton className="h-full w-full" />
           </CardContent>
         </Card>
-        <Card className="lg:col-span-2">
+        <Card>
             <CardHeader><Skeleton className="h-6 w-40" /></CardHeader>
             <CardContent className="h-[300px] w-full">
                 <Skeleton className="h-full w-full" />
