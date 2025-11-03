@@ -33,6 +33,7 @@ import {
   Download,
   Plus,
   Scan,
+  Wheat,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useDoc } from '@/firebase/firestore/use-doc';
@@ -44,6 +45,7 @@ import { Skeleton } from '../ui/skeleton';
 import { Button } from '../ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import Image from 'next/image';
+import { format } from 'date-fns';
 
 const MOCK_DATA = {
   stats: [
@@ -86,29 +88,6 @@ const MOCK_DATA = {
     { name: 'Tomato', applications: 12 },
     { name: 'Wheat', applications: 8 },
     { name: 'Mango', applications: 6 },
-  ],
-  activeCrops: [
-    {
-      name: 'Tomato Field A',
-      type: 'Tomato • Flowering',
-      health: 87,
-      lastScan: '2 days ago',
-      icon: '/tomato-icon.png',
-    },
-    {
-      name: 'Wheat Plot B',
-      type: 'Wheat • Vegetative',
-      health: 92,
-      lastScan: '1 week ago',
-      icon: '/wheat-icon.png',
-    },
-    {
-      name: 'Mango Orchard',
-      type: 'Mango • Fruiting',
-      health: 78,
-      lastScan: '3 days ago',
-      icon: '/mango-icon.png',
-    },
   ],
 };
 
@@ -169,7 +148,7 @@ export function DashboardPage() {
             <div>
                 <h1 className="text-3xl font-bold">Dashboard</h1>
                 <p className="text-muted-foreground">
-                Monitor your crops, environment, and farming analytics
+                Welcome, {userProfile?.fullName || 'Farmer'}. Monitor your crops, environment, and farming analytics.
                 </p>
             </div>
             <div className='flex items-center gap-2'>
@@ -179,9 +158,9 @@ export function DashboardPage() {
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="all-crops">All Crops</SelectItem>
-                        <SelectItem value="tomato">Tomato</SelectItem>
-                        <SelectItem value="wheat">Wheat</SelectItem>
-                        <SelectItem value="mango">Mango</SelectItem>
+                        {crops?.map(crop => (
+                            <SelectItem key={crop.id} value={crop.name.toLowerCase()}>{crop.name}</SelectItem>
+                        ))}
                     </SelectContent>
                 </Select>
                 <Select defaultValue='30-days'>
@@ -305,7 +284,7 @@ export function DashboardPage() {
                                   ))}
                               </Pie>
                               <Tooltip
-                                formatter={(value, name) => [`${value} acres`, name]}
+                                formatter={(value) => [`${value} acres`, 'Area']}
                                 content={({ active, payload }) => {
                                   if (active && payload && payload.length) {
                                     return (
@@ -339,23 +318,32 @@ export function DashboardPage() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {MOCK_DATA.activeCrops.map((crop, index) => (
-                    <div key={index} className="flex items-center gap-4 p-3 rounded-lg hover:bg-muted/50">
-                        <div className="w-10 h-10 flex items-center justify-center bg-muted rounded-full">
-                           <Image src={crop.icon} alt={crop.name} width={24} height={24} />
-                        </div>
-                        <div className="flex-1">
-                            <p className="font-semibold">{crop.name}</p>
-                            <p className="text-sm text-muted-foreground">{crop.type}</p>
-                        </div>
-                        <div className="text-right">
-                           <div className="font-semibold px-2 py-1 bg-green-100 text-green-800 rounded-md text-sm">
-                                Health Score: {crop.health}%
-                           </div>
-                           <p className="text-xs text-muted-foreground mt-1">Last scan: {crop.lastScan}</p>
-                        </div>
+                  {areCropsLoading ? (
+                    [...Array(3)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)
+                  ) : crops && crops.length > 0 ? (
+                    crops.map((crop) => (
+                      <div key={crop.id} className="flex items-center gap-4 p-3 rounded-lg hover:bg-muted/50">
+                          <div className="w-10 h-10 flex items-center justify-center bg-muted rounded-full">
+                            <Wheat className="h-6 w-6 text-muted-foreground" />
+                          </div>
+                          <div className="flex-1">
+                              <p className="font-semibold">{crop.name}</p>
+                              <p className="text-sm text-muted-foreground">{crop.status} - {crop.areaPlanted} acres</p>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-semibold text-sm">
+                                Planted on
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">{format(new Date(crop.plantingDate), 'PP')}</p>
+                          </div>
+                      </div>
+                    ))
+                  ) : (
+                     <div className="text-center text-muted-foreground py-12">
+                        <p>No crops added yet.</p>
+                        <Button variant="link" onClick={() => { /* Navigate to 'My Crops' page */ }}>Add your first crop</Button>
                     </div>
-                  ))}
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -451,5 +439,3 @@ function DashboardSkeleton() {
     </div>
   );
 }
-
-    
