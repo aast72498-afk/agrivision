@@ -61,6 +61,18 @@ import { Input } from '../ui/input';
 import { Textarea } from '../ui/textarea';
 import { Upload } from 'lucide-react';
 import { calculateCarbonCredits } from '@/ai/flows/calculate-carbon-credits';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+
 
 // Define the props for DashboardPage to accept setActiveView
 interface DashboardPageProps {
@@ -423,7 +435,9 @@ export function DashboardPage({ setActiveView }: DashboardPageProps) {
             </CardHeader>
             <CardContent className="h-[350px] w-full">
             {isPesticideDataLoading ? (
-                <Skeleton className="h-full w-full" />
+                <div className="flex h-full items-center justify-center text-muted-foreground">
+                    <p>Loading AI-powered insights...</p>
+                </div>
             ) : hasCrops && pesticideData ? (
                 <ResponsiveContainer>
                 <BarChart data={pesticideData.insights} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
@@ -557,6 +571,8 @@ function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange
     const firestore = useFirestore();
     const practices: CarbonPractice[] = practicesData.practices;
     
+    const [activityData, setActivityData] = useState<ActivityFormValues | null>(null);
+
     const formMethods = useForm<ActivityFormValues>({
         resolver: zodResolver(activitySchema),
     });
@@ -576,27 +592,32 @@ function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange
             reader.readAsDataURL(file);
         });
     };
+    
+    const handleFormSubmit = (data: ActivityFormValues) => {
+        setActivityData(data);
+        // This will trigger the AlertDialog
+    };
 
-    const onSubmit = async (data: ActivityFormValues) => {
-        if (!user || !firestore) {
-            toast({ variant: 'destructive', title: 'Not Authenticated', description: 'You must be logged in.' });
+    const handleConfirmSubmit = async () => {
+        if (!activityData || !user || !firestore) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not submit the form. Data was missing.' });
             return;
         }
 
         try {
             const [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl] = await Promise.all([
-                getFileAsDataUri(data.activityPhoto),
-                getFileAsDataUri(data.cropPhoto),
-                getFileAsDataUri(data.pesticidePhoto),
+                getFileAsDataUri(activityData.activityPhoto),
+                getFileAsDataUri(activityData.cropPhoto),
+                getFileAsDataUri(activityData.pesticidePhoto),
             ]);
 
             const aiResult = await calculateCarbonCredits({
                 userId: user.uid,
-                activityType: data.activityType,
-                area: data.area,
-                pesticideUsed: data.pesticideUsed,
-                pesticideAmount: data.pesticideAmount,
-                notes: data.notes,
+                activityType: activityData.activityType,
+                area: activityData.area,
+                pesticideUsed: activityData.pesticideUsed,
+                pesticideAmount: activityData.pesticideAmount,
+                notes: activityData.notes,
                 activityPhotoUrl,
                 cropPhotoUrl,
                 pesticidePhotoUrl,
@@ -604,11 +625,11 @@ function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange
             
             await addDoc(collection(firestore, 'activities'), {
                 userId: user.uid,
-                activityType: data.activityType,
-                area: data.area || null,
-                pesticideUsed: data.pesticideUsed || null,
-                pesticideAmount: data.pesticideAmount || null,
-                notes: data.notes || null,
+                activityType: activityData.activityType,
+                area: activityData.area || null,
+                pesticideUsed: activityData.pesticideUsed || null,
+                pesticideAmount: activityData.pesticideAmount || null,
+                notes: activityData.notes || null,
                 photoUrls: [activityPhotoUrl, cropPhotoUrl, pesticidePhotoUrl].filter(Boolean),
                 status: 'Approved',
                 createdAt: serverTimestamp(),
@@ -624,6 +645,7 @@ function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange
 
             reset();
             onOpenChange(false);
+            setActivityData(null); // Clear stored data
 
         } catch (error) {
             console.error("Error logging activity:", error);
@@ -645,14 +667,32 @@ function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange
                     </DialogDescription>
                 </DialogHeader>
                 <FormProvider {...formMethods}>
-                    <form onSubmit={handleSubmit(onSubmit)}>
+                    <form onSubmit={handleSubmit(handleFormSubmit)}>
                         <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto pr-3">
                            <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
                         </div>
                         <DialogFooter>
-                            <Button type="submit" disabled={isSubmitting} className="w-full">
-                                {isSubmitting ? 'Analyzing & Submitting...' : 'Log Activity'}
-                            </Button>
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button type="submit" disabled={isSubmitting} className="w-full">
+                                        {isSubmitting ? 'Processing...' : 'Log Activity'}
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                    <AlertDialogTitle>Confirm Activity</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        Are you sure you want to add this activity to your carbon footprint? This will be submitted for credit calculation.
+                                    </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                    <AlertDialogCancel onClick={() => setActivityData(null)}>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleConfirmSubmit}>
+                                        Yes, Log Activity
+                                    </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
                         </DialogFooter>
                     </form>
                 </FormProvider>
