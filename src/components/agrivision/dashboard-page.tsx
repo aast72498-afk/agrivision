@@ -7,16 +7,7 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
-  CardFooter,
 } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import {
   AreaChart,
   Area,
@@ -96,11 +87,6 @@ const MOCK_DATA = {
     { name: 'Wheat', applications: 8 },
     { name: 'Mango', applications: 6 },
   ],
-  cropDistribution: [
-    { name: 'Tomato', value: 40 },
-    { name: 'Wheat', value: 35 },
-    { name: 'Mango', value: 25 },
-  ],
   activeCrops: [
     {
       name: 'Tomato Field A',
@@ -126,7 +112,15 @@ const MOCK_DATA = {
   ],
 };
 
-const DISTRIBUTION_COLORS = ['#388E3C', '#66BB6A', '#AED581'];
+const DISTRIBUTION_COLORS = [
+  '#2E7D32', // Dark Green
+  '#4CAF50', // Green
+  '#8BC34A', // Light Green
+  '#CDDC39', // Lime
+  '#FFC107', // Amber
+  '#FF9800', // Orange
+  '#795548', // Brown
+];
 
 export function DashboardPage() {
   const { user, loading: isAuthLoading } = useAuth();
@@ -137,10 +131,31 @@ export function DashboardPage() {
     return doc(firestore, 'users', user.uid);
   }, [user, firestore]);
 
-  const { data: userProfile, isLoading: isProfileLoading } =
-    useDoc<UserProfile>(userProfileRef);
+  const cropsRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return collection(firestore, `users/${user.uid}/crops`);
+  }, [user, firestore]);
 
-  const isLoading = isAuthLoading || isProfileLoading;
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+  const { data: crops, isLoading: areCropsLoading } = useCollection<Crop>(cropsRef);
+
+  const cropDistributionData = useMemo(() => {
+    if (!crops || crops.length === 0) return [];
+    
+    // Group by crop name and sum the area
+    const areaByCrop = crops.reduce<Record<string, number>>((acc, crop) => {
+        acc[crop.name] = (acc[crop.name] || 0) + crop.areaPlanted;
+        return acc;
+    }, {});
+
+    return Object.entries(areaByCrop).map(([name, value]) => ({
+        name,
+        value,
+    }));
+
+  }, [crops]);
+
+  const isLoading = isAuthLoading || isProfileLoading || areCropsLoading;
   
   if (isLoading) {
     return <DashboardSkeleton />;
@@ -268,25 +283,32 @@ export function DashboardPage() {
                     <CardDescription>Percentage by area</CardDescription>
                 </CardHeader>
                 <CardContent className="h-[300px] w-full flex items-center justify-center">
-                     <ResponsiveContainer>
-                        <PieChart>
-                            <Pie
-                                data={MOCK_DATA.cropDistribution}
-                                dataKey="value"
-                                nameKey="name"
-                                cx="50%"
-                                cy="50%"
-                                innerRadius={60}
-                                outerRadius={80}
-                                paddingAngle={5}
-                            >
-                                {MOCK_DATA.cropDistribution.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={DISTRIBUTION_COLORS[index % DISTRIBUTION_COLORS.length]} />
-                                ))}
-                            </Pie>
-                             <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
-                        </PieChart>
-                    </ResponsiveContainer>
+                    {areCropsLoading ? (
+                      <Skeleton className="h-[200px] w-[200px] rounded-full" />
+                    ) : cropDistributionData.length > 0 ? (
+                      <ResponsiveContainer>
+                          <PieChart>
+                              <Pie
+                                  data={cropDistributionData}
+                                  dataKey="value"
+                                  nameKey="name"
+                                  cx="50%"
+                                  cy="50%"
+                                  innerRadius={60}
+                                  outerRadius={80}
+                                  paddingAngle={5}
+                                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                              >
+                                  {cropDistributionData.map((entry, index) => (
+                                      <Cell key={`cell-${index}`} fill={DISTRIBUTION_COLORS[index % DISTRIBUTION_COLORS.length]} />
+                                  ))}
+                              </Pie>
+                              <Tooltip formatter={(value, name) => [`${value} acres`, name]} contentStyle={{ backgroundColor: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }}/>
+                          </PieChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <p className="text-muted-foreground">No crop data to display.</p>
+                    )}
                 </CardContent>
             </Card>
 
@@ -392,8 +414,8 @@ function DashboardSkeleton() {
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-2">
             <CardHeader><Skeleton className="h-6 w-40" /></CardHeader>
-            <CardContent className="h-[300px] w-full">
-                <Skeleton className="h-full w-full" />
+            <CardContent className="h-[300px] w-full flex items-center justify-center">
+                <Skeleton className="h-[200px] w-[200px] rounded-full" />
             </CardContent>
         </Card>
         <Card className="lg:col-span-3">
