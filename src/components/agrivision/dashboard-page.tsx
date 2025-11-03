@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
   CardDescription,
+  CardFooter,
 } from '@/components/ui/card';
 import {
   AreaChart,
@@ -262,73 +263,60 @@ export function DashboardPage() {
               )}
             </CardContent>
           </Card>
-
-          {/* Pesticide Insights */}
+          
+          {/* Crop Distribution */}
           <Card>
-            <CardHeader>
-              <CardTitle>Pesticide Usage Insights</CardTitle>
-              <CardDescription>AI-powered advice to optimize your strategy</CardDescription>
-            </CardHeader>
-            <CardContent className="h-[300px] w-full flex items-center justify-center">
-                {isPesticideDataLoading ? <Skeleton className="h-24 w-full" /> : 
-                  pesticideData ? <p className="text-sm text-muted-foreground">{pesticideData.overallAdvice}</p> :
-                  <p className="text-muted-foreground">Add a crop to get pesticide advice.</p>
-                }
-            </CardContent>
+              <CardHeader>
+                  <CardTitle>Crop Distribution</CardTitle>
+                  <CardDescription>Percentage by area</CardDescription>
+              </CardHeader>
+              <CardContent className="h-[300px] w-full flex items-center justify-center">
+                  {areCropsLoading ? (
+                    <Skeleton className="h-[200px] w-[200px] rounded-full" />
+                  ) : hasCrops ? (
+                    <ResponsiveContainer>
+                        <PieChart>
+                            <Pie
+                                data={cropDistributionData}
+                                dataKey="value"
+                                nameKey="name"
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={60}
+                                outerRadius={80}
+                                paddingAngle={5}
+                                label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                            >
+                                {cropDistributionData.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={DISTRIBUTION_COLORS[index % DISTRIBUTION_COLORS.length]} />
+                                ))}
+                            </Pie>
+                            <Tooltip
+                              formatter={(value, name) => [`${value} acres`, name]}
+                              content={({ active, payload }) => {
+                                if (active && payload && payload.length) {
+                                  return (
+                                    <div className="bg-card border border-border p-2 rounded-md shadow-lg">
+                                      <p className="label">{`${payload[0].name} : ${payload[0].value} acres`}</p>
+                                    </div>
+                                  );
+                                }
+                                return null;
+                              }}
+                            />
+                        </PieChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <p className="text-muted-foreground text-center">Add a crop to see its distribution.</p>
+                  )}
+              </CardContent>
           </Card>
+
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-5">
-            {/* Crop Distribution */}
-            <Card className="lg:col-span-2">
-                <CardHeader>
-                    <CardTitle>Crop Distribution</CardTitle>
-                    <CardDescription>Percentage by area</CardDescription>
-                </CardHeader>
-                <CardContent className="h-[300px] w-full flex items-center justify-center">
-                    {areCropsLoading ? (
-                      <Skeleton className="h-[200px] w-[200px] rounded-full" />
-                    ) : hasCrops ? (
-                      <ResponsiveContainer>
-                          <PieChart>
-                              <Pie
-                                  data={cropDistributionData}
-                                  dataKey="value"
-                                  nameKey="name"
-                                  cx="50%"
-                                  cy="50%"
-                                  innerRadius={60}
-                                  outerRadius={80}
-                                  paddingAngle={5}
-                                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                              >
-                                  {cropDistributionData.map((entry, index) => (
-                                      <Cell key={`cell-${index}`} fill={DISTRIBUTION_COLORS[index % DISTRIBUTION_COLORS.length]} />
-                                  ))}
-                              </Pie>
-                              <Tooltip
-                                formatter={(value, name) => [`${value} acres`, name]}
-                                content={({ active, payload }) => {
-                                  if (active && payload && payload.length) {
-                                    return (
-                                      <div className="bg-card border border-border p-2 rounded-md shadow-lg">
-                                        <p className="label">{`${payload[0].name} : ${payload[0].value} acres`}</p>
-                                      </div>
-                                    );
-                                  }
-                                  return null;
-                                }}
-                              />
-                          </PieChart>
-                      </ResponsiveContainer>
-                    ) : (
-                      <p className="text-muted-foreground text-center">Add a crop to see its distribution.</p>
-                    )}
-                </CardContent>
-            </Card>
-
+        <div className="grid gap-6">
             {/* Active Crops */}
-            <Card className="lg:col-span-3">
+            <Card>
               <CardHeader className="flex flex-row justify-between items-center">
                 <div>
                     <CardTitle>Active Crops</CardTitle>
@@ -375,8 +363,8 @@ export function DashboardPage() {
         {/* Pesticide Applications */}
         <Card>
             <CardHeader>
-            <CardTitle>Pesticide Applications</CardTitle>
-            <CardDescription>Breakdown by crop and type this month</CardDescription>
+            <CardTitle>Pesticide Applications & Insights</CardTitle>
+            <CardDescription>Breakdown by crop and type this month, with AI-powered advice.</CardDescription>
             </CardHeader>
             <CardContent className="h-[350px] w-full">
             {isPesticideDataLoading ? (
@@ -398,6 +386,11 @@ export function DashboardPage() {
                 </div>
             )}
             </CardContent>
+            {pesticideData && (
+                <CardFooter className="text-sm text-muted-foreground border-t pt-4">
+                  <p><span className="font-semibold text-foreground">AI-Powered Advice:</span> {pesticideData.overallAdvice}</p>
+                </CardFooter>
+              )}
         </Card>
         
         {/* Quick Actions */}
@@ -463,14 +456,8 @@ function DashboardSkeleton() {
             </CardContent>
         </Card>
       </div>
-      <div className="grid gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-2">
-            <CardHeader><Skeleton className="h-6 w-40" /></CardHeader>
-            <CardContent className="h-[300px] w-full flex items-center justify-center">
-                <Skeleton className="h-[200px] w-[200px] rounded-full" />
-            </CardContent>
-        </Card>
-        <Card className="lg:col-span-3">
+      <div className="grid gap-6">
+        <Card>
             <CardHeader><Skeleton className="h-6 w-32" /></CardHeader>
             <CardContent className="space-y-4">
                 <Skeleton className="h-12 w-full" />
