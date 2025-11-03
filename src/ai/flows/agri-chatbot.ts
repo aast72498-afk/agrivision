@@ -53,7 +53,7 @@ Be concise, helpful, and always maintain a positive and encouraging tone.
 If you don't know an answer, say so honestly and suggest where the user might find the information.
 The current date is ${new Date().toLocaleDateString()}.`,
       history: input.history,
-      prompt: { content: input.message },
+      prompt: input.message,
     });
 
     return response.text;
