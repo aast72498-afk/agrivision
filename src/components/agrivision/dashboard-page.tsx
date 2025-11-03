@@ -572,6 +572,7 @@ function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange
     const practices: CarbonPractice[] = practicesData.practices;
     
     const [activityData, setActivityData] = useState<ActivityFormValues | null>(null);
+    const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
     const formMethods = useForm<ActivityFormValues>({
         resolver: zodResolver(activitySchema),
@@ -595,7 +596,7 @@ function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange
     
     const handleFormSubmit = (data: ActivityFormValues) => {
         setActivityData(data);
-        // This will trigger the AlertDialog
+        setIsConfirmOpen(true);
     };
 
     const handleConfirmSubmit = async () => {
@@ -645,7 +646,8 @@ function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange
 
             reset();
             onOpenChange(false);
-            setActivityData(null); // Clear stored data
+            setActivityData(null); 
+            setIsConfirmOpen(false);
 
         } catch (error) {
             console.error("Error logging activity:", error);
@@ -656,48 +658,58 @@ function LogActivityDialog({ open, onOpenChange }: { open: boolean, onOpenChange
             });
         }
     };
+    
+    const handleMainDialogChange = (isOpen: boolean) => {
+        if (!isOpen) {
+            // Reset everything when main dialog closes
+            setActivityData(null);
+            setIsConfirmOpen(false);
+        }
+        onOpenChange(isOpen);
+    };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                    <DialogTitle>Log a New Activity</DialogTitle>
-                    <DialogDescription>
-                        Log a climate-smart activity like pesticide application to earn carbon credits.
-                    </DialogDescription>
-                </DialogHeader>
-                <FormProvider {...formMethods}>
-                    <form onSubmit={handleSubmit(handleFormSubmit)}>
-                        <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto pr-3">
-                           <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
-                        </div>
-                        <DialogFooter>
-                            <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                    <Button type="submit" disabled={isSubmitting} className="w-full">
-                                        {isSubmitting ? 'Processing...' : 'Log Activity'}
-                                    </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                    <AlertDialogTitle>Confirm Activity</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        Are you sure you want to add this activity to your carbon footprint? This will be submitted for credit calculation.
-                                    </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                    <AlertDialogCancel onClick={() => setActivityData(null)}>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={handleConfirmSubmit}>
-                                        Yes, Log Activity
-                                    </AlertDialogAction>
-                                    </AlertDialogFooter>
-                                </AlertDialogContent>
-                            </AlertDialog>
-                        </DialogFooter>
-                    </form>
-                </FormProvider>
-            </DialogContent>
-        </Dialog>
+        <>
+            <Dialog open={open} onOpenChange={handleMainDialogChange}>
+                <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                        <DialogTitle>Log a New Activity</DialogTitle>
+                        <DialogDescription>
+                            Log a climate-smart activity like pesticide application to earn carbon credits.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <FormProvider {...formMethods}>
+                        <form onSubmit={handleSubmit(handleFormSubmit)}>
+                            <div className="grid gap-4 py-4 max-h-[60vh] overflow-y-auto pr-3">
+                               <ActivityFormFields control={control} isSubmitting={isSubmitting} practices={practices} />
+                            </div>
+                            <DialogFooter>
+                                <Button type="submit" disabled={isSubmitting} className="w-full">
+                                    {isSubmitting ? 'Processing...' : 'Log Activity'}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </FormProvider>
+                </DialogContent>
+            </Dialog>
+
+            <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Confirm Activity</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Are you sure you want to add this activity to your carbon footprint? This will be submitted for credit calculation.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel onClick={() => setActivityData(null)}>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleConfirmSubmit}>
+                        Yes, Log Activity
+                    </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
     );
 }
 
